@@ -2,6 +2,7 @@
   // Einstellungen: Darstellung, Sprache und Wächter gelten sofort;
   // Zeitplan, Prüfbereich und automatische Updates speichert der Helfer (Administrator-Passwort)
   import { fade, fly, slide } from 'svelte/transition'
+  import { onDestroy, tick } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import Icon from '../components/Icon.svelte'
   import UpdateProgress from '../components/UpdateProgress.svelte'
@@ -33,6 +34,17 @@
 
   const dirty = $derived(draft !== null && JSON.stringify(draft) !== baseline)
   const settings = $derived(app.snap?.settings ?? null)
+
+  // Aus der Übersicht kommend direkt zum gewünschten Abschnitt springen, sobald er geladen ist
+  $effect(() => {
+    const sec = app.section
+    if (!sec || (sec === 'schedule' && !draft) || (sec === 'watcher' && !settings)) return
+    tick().then(() => {
+      document.getElementById(`sec-${sec}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      app.section = null
+    })
+  })
+  onDestroy(() => (app.section = null))
 
   const looks: Look[] = ['feld', 'orbit', 'terminal', 'blaupause']
   const palettes: { id: Palette; dark: [string, string, string]; light: [string, string, string] }[] = [
@@ -257,7 +269,7 @@
   {/if}
 
   {#if draft}
-    <p class="label section-label">{t('settings.sections.schedule')}</p>
+    <p class="label section-label" id="sec-schedule">{t('settings.sections.schedule')}</p>
     <ul class="rows">
       {#each plans as p}
         {@const e = draft.schedule[p]}
@@ -364,7 +376,7 @@
   {/if}
 
   {#if settings}
-    <p class="label section-label">{t('settings.sections.watcher')}</p>
+    <p class="label section-label" id="sec-watcher">{t('settings.sections.watcher')}</p>
     <ul class="rows">
       <li class="opt">
         <label class="switch">
@@ -480,6 +492,11 @@
 {/if}
 
 <style>
+  /* Sprungziele aus der Übersicht nicht ganz an den oberen Rand legen */
+  #sec-schedule,
+  #sec-watcher {
+    scroll-margin-top: 24px;
+  }
   /* Pfeil im Update-Knopf steigt während des Updates immer wieder auf */
   .up-btn .rise {
     display: inline-grid;

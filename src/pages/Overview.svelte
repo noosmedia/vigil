@@ -249,29 +249,29 @@
     </div>
   {:else}
     <div class="band stagger">
-      <button type="button" class="cell" style="--i: 0" onclick={() => (app.page = 'scan')} title={t('overview.band.open', { page: t('nav.scan') })}>
+      <button type="button" class="cell" style="--i: 0" onclick={() => app.goTo('scan')} title={t('overview.band.open', { page: t('nav.scan') })}>
         <span class="label">{t('overview.band.signatures')}</span>
         <span class="val" class:hot={app.signaturesStale}>{snap?.signatures ? relative(snap.signatures.checkedAt ?? snap.signatures.date, now) : t('time.unknown')}</span>
         <span class="sub mono">{snap?.signatures ? t('overview.band.sigFrom', { when: relative(snap.signatures.date, now) }) : t('overview.band.noClam')}</span>
       </button>
-      <button type="button" class="cell" style="--i: 1" onclick={() => (app.page = 'history')} title={t('overview.band.open', { page: t('nav.history') })}>
+      <button type="button" class="cell" style="--i: 1" onclick={() => app.goTo('history')} title={t('overview.band.open', { page: t('nav.history') })}>
         <span class="label">{t('overview.band.lastScan')}</span>
         <span class="val">{app.lastScan ? relative(app.lastScan.finishedAt ?? app.lastScan.startedAt, now) : t('time.never')}</span>
         <span class="sub">{app.lastScan ? t('overview.band.lastScanSub', { kind: kindLabel(app.lastScan.kind), n: new Intl.NumberFormat(i18n.locale).format(app.lastScan.scanned) }) : t('overview.band.recommendQuick')}</span>
       </button>
-      <button type="button" class="cell" style="--i: 2" onclick={() => (app.page = 'settings')} title={t('overview.band.open', { page: t('nav.settings') })}>
+      <button type="button" class="cell" style="--i: 2" onclick={() => app.goTo('settings', 'schedule')} title={t('overview.band.open', { page: t('nav.settings') })}>
         <span class="label">{t('overview.band.nextScan')}</span>
         <span class="val">{next ? relative(next.at!.toISOString(), now) : t('overview.band.notPlanned')}</span>
         <span class="sub">{next ? t('overview.band.nextSub', { kind: kindLabel(next.k), time: clock(next.at!.toISOString()) }) : t('overview.band.planHint')}</span>
       </button>
-      <button type="button" class="cell" style="--i: 3" onclick={() => (app.page = 'settings')} title={t('overview.band.open', { page: t('nav.settings') })}>
+      <button type="button" class="cell" style="--i: 3" onclick={() => app.goTo('settings', 'watcher')} title={t('overview.band.open', { page: t('nav.settings') })}>
         <span class="label">{t('overview.band.watcher')}</span>
         <span class="val">{snap?.watcherActive ? t('overview.band.watching') : t('overview.band.off')}</span>
         <span class="sub" title={snap?.watcherLast?.path}>
           {#if snap?.watcherLast}{snap.watcherLast.path.split('/').pop()}: {snap.watcherLast.verdict === 'clean' ? t('overview.band.clean') : snap.watcherLast.verdict === 'infected' ? t('overview.band.hit') : t('overview.band.unchecked')}{:else}{t('overview.band.noDownloads')}{/if}
         </span>
       </button>
-      <button type="button" class="cell" style="--i: 4" onclick={() => (app.page = 'system')} title={t('overview.band.open', { page: t('nav.system') })}>
+      <button type="button" class="cell" style="--i: 4" onclick={() => app.goTo('system')} title={t('overview.band.open', { page: t('nav.system') })}>
         <span class="label">{t('overview.band.system')}</span>
         <span class="val" class:warnc={systemWarnings > 0}>{snap?.system ? (systemWarnings ? tn('overview.band.hints', systemWarnings) : t('overview.band.ok')) : t('overview.band.notChecked')}</span>
         <span class="sub">{snap?.system ? (snap.system.hardeningIndex === null ? t('overview.band.hardeningNone') : t('overview.band.hardening', { n: snap.system.hardeningIndex })) : t('overview.band.startCheck')}</span>

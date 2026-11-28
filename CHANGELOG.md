@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.7 (2026-11-28)
+
+### Geändert
+- Übersicht: Die Kacheln „Nächste Prüfung“ und „Download-Wächter“ öffnen die Einstellungen jetzt direkt beim passenden Abschnitt, also beim Zeitplan oder beim Download-Wächter.
+
+---
+
+### Changed
+- Overview: The "Next scan" and "Download watcher" tiles now open the settings directly at the matching section (schedule or download watcher).
+
 ## 0.4.6 (2026-11-28)
 
 ### Geändert

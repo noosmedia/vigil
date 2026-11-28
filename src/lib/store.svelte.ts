@@ -19,6 +19,14 @@ class AppStore {
   openThreats = $state<OpenThreat[]>([])
   loadError = $state<string | null>(null)
   page = $state<Page>('overview')
+  // Abschnitt, zu dem die nächste Seite springen soll (z. B. 'schedule' in den Einstellungen)
+  section = $state<string | null>(null)
+
+  // Seite öffnen und optional direkt zu einem Abschnitt springen
+  goTo(page: Page, section: string | null = null) {
+    this.section = section
+    this.page = page
+  }
   proPage = $state<string | null>(null)
   pulse = $state(0)
   pending = $state<Record<string, boolean>>({})
