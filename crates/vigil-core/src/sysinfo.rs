@@ -5,7 +5,9 @@ use crate::cmd;
 use crate::engine;
 #[cfg(unix)]
 use crate::paths;
-use crate::types::SignatureInfo;
+use crate::i18n::Text;
+use crate::tr;
+use crate::types::{CheckStatus, SignatureInfo};
 use chrono::{DateTime, FixedOffset, Local};
 #[cfg(unix)]
 use std::fs;
@@ -79,6 +81,42 @@ pub fn signature_info() -> Option<SignatureInfo> {
     })
 }
 
+/// Stunden seit der letzten Suche nach neuen Virendaten. Linux: Änderungszeit des
+/// Datenbankordners (freshclam legt bei jeder Suche dort Dateien an oder ändert sie).
+/// Windows: letzter Eintrag im Protokoll von freshclam.
+pub fn hours_since_check() -> Option<f64> {
+    #[cfg(unix)]
+    let checked: DateTime<Local> = fs::metadata(database_dir()).and_then(|m| m.modified()).ok()?.into();
+    #[cfg(windows)]
+    let checked = DateTime::parse_from_rfc3339(&crate::win::clamav::last_check()?).ok()?.with_timezone(&Local);
+    Some(Local::now().signed_duration_since(checked).num_minutes().max(0) as f64 / 60.0)
+}
+
+/// Bewertung des Signaturalters für den Systemcheck. Alte Signaturen sind nur dann ein
+/// Problem, wenn seit über 24 Stunden nicht mehr nach neuen gesucht wurde: Hat freshclam
+/// gerade nachgesehen, hat ClamAV schlicht noch nichts Neues veröffentlicht, und der Nutzer
+/// kann nichts tun. Ab 7 Tagen gilt es immer als kritisch, falls freshclam zwar läuft,
+/// aber nichts laden kann.
+pub fn signature_status(age_hours: f64, hours_since_check: Option<f64>) -> (CheckStatus, Text) {
+    if age_hours > 7.0 * 24.0 {
+        let days = age_hours / 24.0;
+        return (CheckStatus::Critical, tr!("Virensignaturen sind {:.0} Tage alt", "Virus signatures are {:.0} days old", days));
+    }
+    if age_hours <= 48.0 {
+        return (CheckStatus::Ok, tr!("Virensignaturen sind aktuell", "Virus signatures are up to date"));
+    }
+    match hours_since_check {
+        Some(h) if h <= 24.0 => (
+            CheckStatus::Ok,
+            tr!(
+                "Virensignaturen sind auf dem neuesten Stand (ClamAV hat noch keine neuen veröffentlicht)",
+                "Virus signatures are the latest available (ClamAV has not published newer ones yet)"
+            ),
+        ),
+        _ => (CheckStatus::Warn, tr!("Virensignaturen sind {:.0} Stunden alt", "Virus signatures are {:.0} hours old", age_hours)),
+    }
+}
+
 /// Version von ClamAV (z. B. `1.5.4`): über clamd, sonst `clamscan --version`.
 /// clamd antwortet mit `COMMAND UNAVAILABLE`, wenn `EnableVersionCommand` aus ist;
 /// dann gilt die Antwort als fehlend und `clamscan` wird gefragt.
@@ -96,4 +134,23 @@ pub fn engine_version() -> Option<String> {
 fn parse_engine_version(text: &str) -> Option<String> {
     let v = text.trim().strip_prefix("ClamAV ")?.split('/').next()?.trim().to_string();
     (!v.is_empty()).then_some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signature_status_rates_age_by_last_check() {
+        // frisch
+        assert_eq!(signature_status(10.0, Some(1.0)).0, CheckStatus::Ok);
+        // alt, aber gerade nachgesehen: ClamAV hat nichts Neues, kein Grund zur Warnung
+        assert_eq!(signature_status(72.0, Some(0.1)).0, CheckStatus::Ok);
+        // alt und seit über 24 Stunden nicht nachgesehen
+        assert_eq!(signature_status(72.0, Some(30.0)).0, CheckStatus::Warn);
+        // alt und Zeitpunkt der Suche unbekannt
+        assert_eq!(signature_status(72.0, None).0, CheckStatus::Warn);
+        // über 7 Tage ist immer kritisch
+        assert_eq!(signature_status(8.0 * 24.0, Some(0.1)).0, CheckStatus::Critical);
+    }
 }

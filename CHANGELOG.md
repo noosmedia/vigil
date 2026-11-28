@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.6 (2026-11-28)
+
+### Geändert
+- Systemcheck: Auch hier gibt es keinen Hinweis mehr, nur weil die Virendaten älter als zwei Tage sind. Hat Vigil in den letzten 24 Stunden nach neuen gesucht, steht dort „Virensignaturen sind auf dem neuesten Stand (ClamAV hat noch keine neuen veröffentlicht)“. Gewarnt wird nur, wenn Vigil seit über 24 Stunden nicht nachsehen konnte. Ab 7 Tagen bleibt es kritisch.
+- Übersicht: Die Kacheln unten lassen sich anklicken und führen zur passenden Seite: Virendaten zu „Prüfen“, letzte Prüfung zum Verlauf, nächste Prüfung und Download-Wächter zu den Einstellungen, System zur Seite System.
+
+---
+
+### Changed
+- System check: No more hint here either just because the virus data is older than two days. If Vigil checked for new data within the last 24 hours, it now says "Virus signatures are the latest available (ClamAV has not published newer ones yet)". It only warns if Vigil could not check for more than 24 hours. After 7 days it is still critical.
+- Overview: The tiles at the bottom can be clicked and lead to the matching page: virus data to "Scan", last scan to the history, next scan and download watcher to the settings, system to the System page.
+
 ## 0.4.5 (2026-11-28)
 
 ### Geändert

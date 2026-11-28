@@ -152,17 +152,7 @@ fn check_signatures() -> Vec<CheckItem> {
             return vec![i];
         }
         Some(s) => {
-            let days = s.age_hours / 24.0;
-            let (status, title) = if s.age_hours > 7.0 * 24.0 {
-                (CheckStatus::Critical, tr!("Virensignaturen sind {:.0} Tage alt", "Virus signatures are {:.0} days old", days))
-            } else if s.age_hours > 48.0 {
-                (
-                    CheckStatus::Warn,
-                    tr!("Virensignaturen sind {:.0} Stunden alt", "Virus signatures are {:.0} hours old", s.age_hours),
-                )
-            } else {
-                (CheckStatus::Ok, tr!("Virensignaturen sind aktuell", "Virus signatures are up to date"))
-            };
+            let (status, title) = sysinfo::signature_status(s.age_hours, sysinfo::hours_since_check());
             let engine = s.engine.clone().map(Text::same).unwrap_or_else(|| tr!("unbekannt", "unknown"));
             item(
                 "signatures",

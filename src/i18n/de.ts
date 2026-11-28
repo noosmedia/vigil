@@ -58,6 +58,7 @@ export default {
     },
     now: 'gerade',
     band: {
+      open: 'Öffnet {page}',
       signatures: 'Virendaten geprüft',
       sigVersion: 'Version {v}',
       sigFrom: 'Daten von {when}',
