@@ -18,7 +18,7 @@
     refresh: 'M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5M5 3v4h4M19 21v-4h-4',
     sun: 'M12 4V2.5M12 21.5V20M4 12H2.5M21.5 12H20M6.3 6.3 5.2 5.2M18.8 18.8l-1.1-1.1M6.3 17.7l-1.1 1.1M18.8 5.2l-1.1 1.1M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z',
     moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
-    auto: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 3.5v17M12 7.5l-4 4M12 12l-4.6 4.6',
+    auto: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z',
     lock: 'M7 10.5V8a5 5 0 0 1 10 0v2.5M5.5 10.5h13v10h-13z',
     mail: 'M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7',
     unlock: 'M7 10.5V8a5 5 0 0 1 9.6-1.9M5.5 10.5h13v10h-13z',
@@ -34,6 +34,10 @@
     plus: 'M12 5v14M5 12h14',
     restore: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5',
   }
+  // Gefüllte Flächen zusätzlich zur Strichzeichnung (auto: halb gefüllter Kreis = hell/dunkel nach System)
+  const fills: Record<string, string> = {
+    auto: 'M12 3.5a8.5 8.5 0 0 0 0 17z',
+  }
 </script>
 
 <svg
@@ -48,4 +52,5 @@
   aria-hidden="true"
 >
   <path d={paths[name] ?? ''} />
+  {#if fills[name]}<path d={fills[name]} fill="currentColor" stroke="none" />{/if}
 </svg>

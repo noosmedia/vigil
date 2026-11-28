@@ -1,14 +1,24 @@
 # Changelog
 
-## 0.4.4 (2026-11-28)
+## 0.4.5 (2026-11-28)
 
 ### Geändert
 - Übersicht: Vigil zeigt keine Warnung mehr, nur weil die Virendaten älter als zwei Tage sind. Hat Vigil in den letzten 24 Stunden nach neuen Virendaten gesucht, hat ClamAV einfach noch keine neuen veröffentlicht, und daran kann niemand etwas ändern. Die Warnung „Die Virendaten sind … Tage alt“ erscheint nur noch, wenn Vigil seit über 24 Stunden nicht nachsehen konnte oder die Daten älter als 7 Tage sind.
+- Oben rechts zeigt der Schalter für hell und dunkel in der Stellung „wie System“ jetzt einen halb gefüllten Kreis. Das bisherige Zeichen war nicht zu erkennen.
 
 ---
 
 ### Changed
 - Overview: Vigil no longer shows a warning just because the virus data is older than two days. If Vigil checked for new virus data within the last 24 hours, ClamAV simply has not published any yet, and nobody can do anything about that. The warning "The virus data is … days old" now only appears if Vigil could not check for more than 24 hours or the data is older than 7 days.
+- Top right, the light/dark switch now shows a half-filled circle in the "like system" setting. The previous symbol was not recognisable.
+
+## 0.4.4 (2026-11-28)
+
+Nicht veröffentlicht, enthalten in 0.4.5.
+
+---
+
+Not released, included in 0.4.5.
 
 ## 0.4.3 (2026-11-28)
 
