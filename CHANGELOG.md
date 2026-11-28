@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3 (2026-11-28)
+
+### Behoben
+- Systemcheck: Die Version von ClamAV wird wieder angezeigt statt „ClamAV unbekannt“. Ist in clamd die Versionsabfrage ausgeschaltet (`EnableVersionCommand false`), fragt Vigil jetzt `clamscan`.
+
+---
+
+### Fixed
+- System check: The ClamAV version is shown again instead of "ClamAV unknown". If the version command is disabled in clamd (`EnableVersionCommand false`), Vigil now asks `clamscan`.
+
 ## 0.4.2 (2026-11-07)
 
 ### Behoben

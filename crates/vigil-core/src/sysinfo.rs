@@ -80,15 +80,20 @@ pub fn signature_info() -> Option<SignatureInfo> {
 }
 
 /// Version von ClamAV (z. B. `1.5.4`): über clamd, sonst `clamscan --version`.
+/// clamd antwortet mit `COMMAND UNAVAILABLE`, wenn `EnableVersionCommand` aus ist;
+/// dann gilt die Antwort als fehlend und `clamscan` wird gefragt.
 pub fn engine_version() -> Option<String> {
     let sock = clamd::clamd_socket();
-    let text = clamd::version(&sock).ok().or_else(|| {
+    clamd::version(&sock).ok().and_then(|t| parse_engine_version(&t)).or_else(|| {
         cmd::run(&engine::clamscan_path(), &["--version"], Duration::from_secs(30))
             .ok()
             .filter(|o| o.success())
-            .map(|o| o.stdout)
-    })?;
-    // Format: "ClamAV 1.5.4/28161/Thu Oct 22 06:24:00 2026"
+            .and_then(|o| parse_engine_version(&o.stdout))
+    })
+}
+
+/// Liest die Version aus `ClamAV 1.5.4/28161/Thu Oct 22 06:24:00 2026`.
+fn parse_engine_version(text: &str) -> Option<String> {
     let v = text.trim().strip_prefix("ClamAV ")?.split('/').next()?.trim().to_string();
     (!v.is_empty()).then_some(v)
 }
