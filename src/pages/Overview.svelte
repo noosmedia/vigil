@@ -251,7 +251,7 @@
     <div class="band stagger">
       <div class="cell" style="--i: 0">
         <span class="label">{t('overview.band.signatures')}</span>
-        <span class="val" class:hot={(app.signatureAgeHours ?? 0) > 48}>{snap?.signatures ? relative(snap.signatures.checkedAt ?? snap.signatures.date, now) : t('time.unknown')}</span>
+        <span class="val" class:hot={app.signaturesStale}>{snap?.signatures ? relative(snap.signatures.checkedAt ?? snap.signatures.date, now) : t('time.unknown')}</span>
         <span class="sub mono">{snap?.signatures ? t('overview.band.sigFrom', { when: relative(snap.signatures.date, now) }) : t('overview.band.noClam')}</span>
       </div>
       <div class="cell" style="--i: 1">

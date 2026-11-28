@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.4 (2026-11-28)
+
+### Geändert
+- Übersicht: Vigil zeigt keine Warnung mehr, nur weil die Virendaten älter als zwei Tage sind. Hat Vigil in den letzten 24 Stunden nach neuen Virendaten gesucht, hat ClamAV einfach noch keine neuen veröffentlicht, und daran kann niemand etwas ändern. Die Warnung „Die Virendaten sind … Tage alt“ erscheint nur noch, wenn Vigil seit über 24 Stunden nicht nachsehen konnte oder die Daten älter als 7 Tage sind.
+
+---
+
+### Changed
+- Overview: Vigil no longer shows a warning just because the virus data is older than two days. If Vigil checked for new virus data within the last 24 hours, ClamAV simply has not published any yet, and nobody can do anything about that. The warning "The virus data is … days old" now only appears if Vigil could not check for more than 24 hours or the data is older than 7 days.
+
 ## 0.4.3 (2026-11-28)
 
 ### Behoben

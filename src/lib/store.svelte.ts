@@ -110,11 +110,24 @@ class AppStore {
     if (!s.services.clamd) out.push(t('problems.clamd'))
     if (!s.services.freshclam) out.push(t('problems.freshclam'))
     const age = this.signatureAgeHours
-    if (age !== null && age > 48) out.push(t('problems.sigOld', { n: Math.round(age / 24) }))
+    if (age !== null && this.signaturesStale) out.push(t('problems.sigOld', { n: Math.round(age / 24) }))
     for (const it of s.system?.items ?? []) {
       if (it.status === 'critical') out.push(loc(it, 'title'))
     }
     return out
+  }
+
+  // Alte Virendaten sind nur ein Problem, wenn Vigil selbst keine neuen mehr holt.
+  // Hat freshclam in den letzten 24 Stunden nachgesehen, hat ClamAV schlicht noch nichts
+  // Neues veröffentlicht; der Nutzer kann daran nichts ändern. Ab 7 Tagen gilt es immer
+  // als Problem, falls freshclam zwar läuft, aber nichts laden kann.
+  get signaturesStale(): boolean {
+    const age = this.signatureAgeHours
+    if (age === null || age <= 48) return false
+    if (age > 7 * 24) return true
+    const c = this.snap?.signatures?.checkedAt
+    const checked = c ? new Date(c).getTime() : NaN
+    return isNaN(checked) || (Date.now() - checked) / 3600000 > 24
   }
 
   get signatureAgeHours(): number | null {
