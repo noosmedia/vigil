@@ -81,6 +81,27 @@
     if (app.proActive) loadUi()
   })
 
+  // Auch ältere, nachgeladene Pro-Seiten nutzen die Hinweise der Haupt-App.
+  function proTips(host: HTMLElement) {
+    function convert(node: Element) {
+      if (!node.hasAttribute('title')) return
+      node.setAttribute('data-tip', node.getAttribute('title') ?? '')
+      node.removeAttribute('title')
+    }
+    const observer = new MutationObserver(records => {
+      for (const change of records) {
+        if (change.type === 'attributes') convert(change.target as Element)
+        for (const node of change.addedNodes) {
+          if (!(node instanceof Element)) continue
+          convert(node)
+          node.querySelectorAll('[title]').forEach(convert)
+        }
+      }
+    })
+    observer.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] })
+    return { destroy: () => observer.disconnect() }
+  }
+
   // Gewählte Pro-Seite als Custom Element einsetzen
   $effect(() => {
     const id = app.proPage
@@ -228,7 +249,7 @@
       {/each}
     </nav>
     {#key app.proPage}
-      <div class="pro-host" bind:this={pageHost} in:fly={{ y: 10, duration: 320 }}></div>
+      <div class="pro-host" use:proTips bind:this={pageHost} in:fly={{ y: 10, duration: 320 }}></div>
     {/key}
   {:else if app.proActive && loadError}
     <p class="empty">{t('pro.loadFailed')}: {loadError}</p>
@@ -303,29 +324,42 @@
     color: var(--text);
   }
   .subnav button.active {
-    color: var(--text);
-    border-color: var(--line-strong);
-    background: var(--bg-raised);
+    color: var(--safe);
+    border-color: rgba(var(--safe-rgb), .3);
+    background: rgba(var(--safe-rgb), .08);
   }
   .pro-host {
     min-height: 200px;
   }
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 12px;
+    margin-top: 22px;
+  }
   .features li {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr);
     gap: 14px;
     align-items: center;
-    padding: 14px 0;
+    padding: 16px 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-raised);
   }
   .fi {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(var(--safe-rgb),.08);
     color: var(--safe);
   }
   .fname {
-    font-weight: 600;
+    font-weight: 680;
+    font-size: 16px;
+    margin-bottom: 3px;
   }
   .offer {
     display: flex;
@@ -363,9 +397,11 @@
     letter-spacing: 0.04em;
     user-select: text;
   }
+  .keyrow input::placeholder { color: var(--text-faint); opacity: 1; }
   .keyrow input:focus {
     outline: none;
-    border-color: var(--text-dim);
+    border-color: var(--safe);
+    box-shadow: 0 0 0 3px rgba(var(--safe-rgb), .12);
   }
   .pro-update {
     display: grid;

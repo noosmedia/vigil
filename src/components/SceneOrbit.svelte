@@ -49,7 +49,7 @@
     cx = W / 2
     cy = H / 2
     // Platz für Ordnerbögen (26 px außerhalb) und deren Beschriftung, damit nichts abgeschnitten wird
-    const rMax = Math.max(90, Math.min(W / 2 - 160, H / 2 - 52))
+    const rMax = Math.max(90, Math.min(W / 2 - 84, H / 2 - 52))
     const r0 = Math.max(70, Math.min(150, rMax * 0.45))
     const count = 7
     ringsGeo = []
@@ -160,6 +160,22 @@
     const outer = ringsGeo[ringsGeo.length - 1]?.r ?? 100
     const inner = ringsGeo[0]?.r ?? 60
 
+    // Der äußere Ring zeigt die Bereiche, die Mitte den gesamten Fortschritt.
+    if (scanning) {
+      ctx.globalAlpha = 1
+      ctx.fillStyle = `rgb(${accent})`
+      ctx.font = '600 27px "JetBrains Mono Variable", monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(Math.floor(progress * 100) + '%', cx, cy)
+      ctx.textAlign = 'left'
+      ctx.strokeStyle = `rgba(${accent},.26)`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.arc(cx, cy, inner-10, 0, TAU)
+      ctx.stroke()
+    }
+
     // Zeiger der Prüfung
     if (scanning) {
       const a = sweep - Math.PI / 2
@@ -201,7 +217,9 @@
             ctx.globalAlpha = boost(active ? 0.95 : done ? 0.55 : 0.35)
             ctx.fillStyle = active ? `rgb(${accent})` : `rgb(${colors.dot})`
             const text = b.label.length > 18 ? b.label.slice(0, 17) + '…' : b.label
-            ctx.fillText(text, lx, ly)
+            const space = ctx.textAlign === 'left' ? W - lx : ctx.textAlign === 'right' ? lx : 2 * Math.min(lx,W-lx)
+            const limit = Math.max(2, Math.floor(space / 6.2))
+            ctx.fillText(text.length > limit ? text.slice(0, limit-1) + '…' : text, lx, ly)
           }
         }
       }

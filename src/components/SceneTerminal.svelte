@@ -122,6 +122,20 @@
       }
     }
 
+    // Signal hinter der Prüffront. Die Höhe ist dekorativ, die Kante zeigt den Fortschritt.
+    if (scanning) {
+      const mid = H / 2 + CH
+      for (let c = 0; c < cols; c++) {
+        const x = c * CW + CW / 2
+        const envelope = Math.exp(-(((x - W / 2) / (W * .34)) ** 2))
+        const amp = .5 + .5 * Math.sin(c * .36 - t * 1.7)
+        const h = 3 + H * .27 * envelope * (.25 + amp * .75)
+        ctx.globalAlpha = c < frontCol ? .85 : .22
+        ctx.fillStyle = `rgb(${c < frontCol ? accent : colors.dot})`
+        ctx.fillRect(x - 2, mid - h, 4, h * 2)
+      }
+    }
+
     // Kopfzeile mit Bereichen in eckigen Klammern
     if (scanning && layout.length) {
       for (let k = 0; k < layout.length; k++) {

@@ -52,20 +52,22 @@
     </div>
   </header>
 
-  <div class="strip" aria-label="30">
-    {#each days as d, i}
-      <div
-        class="day"
-        title={t('history.dayTitle', { date: d.date.toLocaleDateString(i18n.locale), runs: d.runs, files: nf.format(d.files) }) + (d.threats ? t('history.dayThreats', { n: d.threats }) : '')}
-      >
-        <span class="bar" class:none={d.runs === 0} class:hot={d.threats > 0} style="--h: {d.runs ? Math.max(8, (d.files / maxFiles) * 100) : 4}%; --d: {i * 18}ms"></span>
-      </div>
-    {/each}
+  <div class="chart">
+    <div class="strip">
+      {#each days as d, i}
+        <div
+          class="day"
+          data-tip={t('history.dayTitle', { date: d.date.toLocaleDateString(i18n.locale), runs: d.runs, files: nf.format(d.files) }) + (d.threats ? t('history.dayThreats', { n: d.threats }) : '')}
+        >
+          <span class="bar" class:none={d.runs === 0} class:hot={d.threats > 0} style="--h: {d.runs ? Math.max(8, (d.files / maxFiles) * 100) : 4}%; --d: {i * 18}ms"></span>
+        </div>
+      {/each}
+    </div>
+    <div class="axis"><span>{t('history.ago30')}</span><span>{t('history.today')}</span></div>
   </div>
-  <div class="axis"><span>{t('history.ago30')}</span><span>{t('history.today')}</span></div>
 
   {#if reports.length === 0}
-    <p class="empty">{t('history.empty')}</p>
+    <p class="empty"><Icon name="history" size={22} />{t('history.empty')}</p>
   {:else}
     <ul class="rows stagger">
       {#each reports as r, i (r.id)}
@@ -115,13 +117,21 @@
 </div>
 
 <style>
+  .chart {
+    padding: 24px 24px 14px;
+    margin: 24px 0;
+    background: var(--bg-raised);
+    border-radius: 16px;
+    border: 1px solid var(--line);
+  }
   .strip {
     display: grid;
+    background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
     grid-template-columns: repeat(30, 1fr);
-    gap: 4px;
-    height: 84px;
+    gap: 7px;
+    height: 116px;
     align-items: end;
-    margin-top: 28px;
+    padding-inline: 5px;
   }
   .day {
     height: 100%;
@@ -131,9 +141,9 @@
   .bar {
     width: 100%;
     height: var(--h);
-    background: var(--safe);
-    opacity: 0.75;
-    border-radius: 2px 2px 0 0;
+    background: linear-gradient(var(--safe), rgba(var(--safe-rgb),.28));
+    opacity: .9;
+    border-radius: 5px 5px 0 0;
     transform-origin: bottom;
     animation: grow 700ms var(--ease-out) both;
     animation-delay: var(--d);
@@ -165,8 +175,7 @@
     justify-content: space-between;
     font-size: 11.5px;
     color: var(--text-faint);
-    padding: 6px 0 22px;
-    border-bottom: 1px solid var(--line);
+    padding-top: 10px;
   }
   .row {
     width: 100%;
@@ -174,7 +183,7 @@
     grid-template-columns: 20px 150px 240px minmax(0, 1fr) 90px 20px;
     align-items: center;
     gap: 12px;
-    padding: 13px 0;
+    padding: 16px 10px;
     border: 0;
     background: none;
     text-align: left;
@@ -182,8 +191,9 @@
   .row > .dot {
     justify-self: center;
   }
+  .row:hover { background: rgba(var(--safe-rgb), .04); }
   .row:hover .kind {
-    color: var(--text);
+    color: var(--safe);
   }
   .when {
     font-size: 12.5px;

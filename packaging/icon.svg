@@ -1,5 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="48" y="48" width="928" height="928" rx="200" fill="#151a19"/>
-  <circle cx="512" cy="512" r="292" fill="none" stroke="#dde4e0" stroke-width="58" stroke-linecap="round" stroke-dasharray="1444 391" transform="rotate(-62 512 512)"/>
-  <circle cx="512" cy="512" r="96" fill="#8fe3b8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2=".28" y2="1">
+      <stop stop-color="#20373f"/>
+      <stop offset=".48" stop-color="#0e1c26"/>
+      <stop offset="1" stop-color="#050c13"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".1" y1="0" x2=".8" y2="1">
+      <stop stop-color="#70919b"/>
+      <stop offset=".42" stop-color="#263d48"/>
+      <stop offset="1" stop-color="#13202b"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#42f5c2" stop-opacity=".52"/>
+      <stop offset=".42" stop-color="#1ceab4" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#00b6a4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="27" y1="102" x2="95" y2="34">
+      <stop stop-color="#24b8b2"/>
+      <stop offset=".38" stop-color="#57f7cb"/>
+      <stop offset=".74" stop-color="#c5fff0"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <radialGradient id="iris" cx=".35" cy=".24" r=".78">
+      <stop stop-color="#edfff8"/>
+      <stop offset=".36" stop-color="#89ffda"/>
+      <stop offset=".76" stop-color="#3af1b6"/>
+      <stop offset="1" stop-color="#0ccba2"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="29" fill="url(#case)" stroke="url(#rim)" stroke-width="1.6"/>
+  <circle cx="64" cy="64" r="54" fill="url(#halo)"/>
+  <circle id="ring" cx="64" cy="64" r="38" fill="none" stroke="url(#arc)" stroke-width="9.5" stroke-dasharray="187.03 51.74" stroke-linecap="round" transform="rotate(-51 64 64)"/>
+  <circle id="core" cx="64" cy="64" r="13.8" fill="url(#iris)"/>
 </svg>

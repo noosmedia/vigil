@@ -17,7 +17,7 @@
         <div class="text">{x.text}</div>
         {#if x.detail}<div class="detail">{x.detail}</div>{/if}
       </div>
-      <button class="close" onclick={() => toasts.dismiss(x.id)} aria-label={t('common.closeMessage')}><Icon name="x" size={13} /></button>
+      <button class="close" data-tip={t('common.closeMessage')} onclick={() => toasts.dismiss(x.id)} aria-label={t('common.closeMessage')}><Icon name="x" size={13} /></button>
     </div>
   {/each}
 </div>

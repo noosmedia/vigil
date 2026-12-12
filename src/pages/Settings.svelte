@@ -1,4 +1,7 @@
 <script lang="ts">
+  import TimePicker from '../components/TimePicker.svelte'
+  import VigilMark from '../components/VigilMark.svelte'
+  import Beacon from '../components/Beacon.svelte'
   // Einstellungen: Darstellung, Sprache und Wächter gelten sofort;
   // Zeitplan, Prüfbereich und automatische Updates speichert der Helfer (Administrator-Passwort)
   import { fade, fly, slide } from 'svelte/transition'
@@ -11,7 +14,8 @@
   import { DAY_IDS, dateTime, relative } from '../lib/format'
   import { i18n, isWindows, t } from '../lib/i18n.svelte'
   import { toasts } from '../lib/toast.svelte'
-  import type { Config, Day, FontId, HelperResult, Look, Palette, Settings } from '../lib/types'
+  import { fonts, looks, palettes } from '../lib/types'
+  import type { Config, Day, HelperResult, Settings } from '../lib/types'
 
   // Arbeitskopie der Systemkonfiguration, erst beim Speichern übernommen
   let draft = $state<Config | null>(null)
@@ -46,22 +50,6 @@
   })
   onDestroy(() => (app.section = null))
 
-  const looks: Look[] = ['feld', 'orbit', 'terminal', 'blaupause']
-  const palettes: { id: Palette; dark: [string, string, string]; light: [string, string, string] }[] = [
-    { id: 'graphit', dark: ['#151a19', '#dde4e0', '#8fe3b8'], light: ['#e4e7e5', '#1b2120', '#1d8a5a'] },
-    { id: 'tinte', dark: ['#18191b', '#e6e5e1', '#f0efea'], light: ['#eceae5', '#18191b', '#18191b'] },
-    { id: 'glut', dark: ['#19181a', '#ebe5df', '#f4a95a'], light: ['#e7e5e4', '#1f1c1b', '#b35b05'] },
-    { id: 'fjord', dark: ['#11191c', '#dae6e8', '#7fe1d1'], light: ['#e1e8ea', '#13212a', '#0d7c70'] },
-    { id: 'moos', dark: ['#161914', '#e1e6d9', '#bad979'], light: ['#e4e7de', '#1c2117', '#4e781d'] },
-  ]
-  const fonts: { id: FontId; name: string; family: string; fvs: string; weight: number; upper?: boolean }[] = [
-    { id: 'bricolage', name: 'Bricolage Grotesque', family: "'Bricolage Grotesque Variable'", fvs: "'wdth' 75", weight: 700 },
-    { id: 'archivo', name: 'Archivo Condensed', family: "'Archivo Variable'", fvs: "'wdth' 64", weight: 800 },
-    { id: 'instrument', name: 'Instrument Sans', family: "'Instrument Sans Variable'", fvs: "'wdth' 75", weight: 660 },
-    { id: 'syne', name: 'Syne', family: "'Syne Variable'", fvs: 'normal', weight: 760 },
-    { id: 'unbounded', name: 'Unbounded', family: "'Unbounded Variable'", fvs: 'normal', weight: 620 },
-    { id: 'bigshoulders', name: 'Big Shoulders', family: "'Big Shoulders Display Variable'", fvs: 'normal', weight: 820, upper: true },
-  ]
   const plans = ['quick', 'full', 'systemcheck'] as const
 
   function setUser(patch: Partial<Settings>) {
@@ -181,16 +169,8 @@
     <div class="tiles looks">
       {#each looks as l}
         <button class="tile" class:on={settings.look === l} onclick={() => setUser({ look: l })} aria-pressed={settings.look === l}>
-          <div class="preview p-{l}" aria-hidden="true">
-            {#if l === 'feld'}
-              <svg viewBox="0 0 160 70">{#each Array(10) as _, r}{#each Array(22) as _, c}<rect x={4 + c * 7} y={4 + r * 6.5} width="1.6" height="1.6" class:lit={Math.sin(c * 0.5 - r * 0.4) > 0.6} />{/each}{/each}<text x="6" y="64" class="pw">Ab</text></svg>
-            {:else if l === 'orbit'}
-              <svg viewBox="0 0 160 70">{#each [12, 19, 26, 33] as r, i}<circle cx="80" cy="35" r={r} class="orb" style="--s: {8 + i * 4}s" />{/each}<circle cx="80" cy="35" r="3" class="core" /></svg>
-            {:else if l === 'terminal'}
-              <svg viewBox="0 0 160 70"><text x="6" y="16" class="tm">&gt; vigil scan --quick</text><text x="6" y="30" class="tm dim">[~/Downloads] ······██a7f</text><text x="6" y="44" class="tm dim">[~/.config]   ·········</text><text x="6" y="60" class="tm big">GESCHÜTZT_</text></svg>
-            {:else}
-              <svg viewBox="0 0 160 70"><defs><pattern id="ph" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="hl" /></pattern></defs><rect x="6" y="8" width="70" height="56" class="bf" fill="url(#ph)" /><rect x="80" y="8" width="74" height="26" class="bf" /><rect x="80" y="38" width="36" height="26" class="bf" fill="url(#ph)" /><rect x="120" y="38" width="34" height="26" class="bf" /><line x1="6" y1="4" x2="154" y2="4" class="dimline" /></svg>
-            {/if}
+          <div class="preview" aria-hidden="true">
+            <Beacon look={l} />
           </div>
           <div class="tile-text">
             <span class="name">{t(`settings.looks.${l}.name`)}{#if settings.look === l}<Icon name="check" size={14} />{/if}</span>
@@ -203,13 +183,14 @@
     <!-- Farbschema: je eine Fläche dunkel und hell -->
     <p class="label section-label">{t('settings.sections.palette')}</p>
     <div class="tiles palettes">
-      {#each palettes as p}
-        <button class="swatch" class:on={settings.palette === p.id} onclick={() => setUser({ palette: p.id })} aria-pressed={settings.palette === p.id}>
-          <span class="halves">
-            <span style="background: {p.dark[0]}"><i style="background: {p.dark[2]}"></i><b style="background: {p.dark[1]}"></b></span>
-            <span style="background: {p.light[0]}"><i style="background: {p.light[2]}"></i><b style="background: {p.light[1]}"></b></span>
+      {#each palettes as palette}
+        <button class="swatch" class:on={settings.palette === palette} onclick={() => setUser({ palette })} aria-pressed={settings.palette === palette}>
+          <span class="halves" aria-hidden="true">
+            {#each ['dark', 'light'] as theme}
+              <span data-palette={palette} data-theme={theme}><i></i></span>
+            {/each}
           </span>
-          <span class="name">{t(`settings.palettes.${p.id}`)}</span>
+          <span class="name">{t(`settings.palettes.${palette}`)}{#if settings.palette === palette}<Icon name="check" size={15} />{/if}</span>
         </button>
       {/each}
     </div>
@@ -218,8 +199,8 @@
     <p class="label section-label">{t('settings.sections.font')}</p>
     <div class="tiles fonts">
       {#each fonts as f}
-        <button class="font" class:on={settings.font === f.id} onclick={() => setUser({ font: f.id })} aria-pressed={settings.font === f.id} disabled={settings.look === 'terminal'}>
-          <span class="sample" style="font-family: {f.family}; font-variation-settings: {f.fvs}; font-weight: {f.weight}; text-transform: {f.upper ? 'uppercase' : 'none'}">{t('settings.fontSample')}</span>
+        <button class="font" class:on={settings.font === f.id} onclick={() => setUser({ font: f.id })} aria-pressed={settings.font === f.id}>
+          <span class="sample display" data-font={f.id}>{t('settings.fontSample')}</span>
           <span class="name">{f.name}</span>
         </button>
       {/each}
@@ -230,7 +211,7 @@
         <p class="label section-label">{t('settings.sections.theme')}</p>
         <div class="seg">
           {#each ['system', 'dark', 'light'] as th}
-            <button class:on={settings.theme === th} onclick={() => setUser({ theme: th as Settings['theme'] })}><Icon name={th === 'system' ? 'auto' : th === 'dark' ? 'moon' : 'sun'} size={14} /><span>{t(`settings.themes.${th}`)}</span></button>
+            <button class:on={settings.theme === th} aria-pressed={settings.theme === th} onclick={() => setUser({ theme: th as Settings['theme'] })}><Icon name={th === 'system' ? 'auto' : th === 'dark' ? 'moon' : 'sun'} size={14} /><span>{t(`settings.themes.${th}`)}</span></button>
           {/each}
         </div>
       </div>
@@ -238,7 +219,7 @@
         <p class="label section-label">{t('settings.sections.language')}</p>
         <div class="seg">
           {#each ['system', 'de', 'en'] as lg}
-            <button class:on={settings.language === lg} onclick={() => setUser({ language: lg as Settings['language'] })}><span>{t(`settings.languages.${lg}`)}</span></button>
+            <button class:on={settings.language === lg} aria-pressed={settings.language === lg} onclick={() => setUser({ language: lg as Settings['language'] })}><span>{t(`settings.languages.${lg}`)}</span></button>
           {/each}
         </div>
       </div>
@@ -246,7 +227,7 @@
         <p class="label section-label">{t('settings.sections.motion')}</p>
         <div class="seg">
           {#each ['voll', 'ruhig'] as m}
-            <button class:on={settings.motion === m} onclick={() => setUser({ motion: m as Settings['motion'] })}><span>{t(`settings.motions.${m}`)}</span></button>
+            <button class:on={settings.motion === m} aria-pressed={settings.motion === m} onclick={() => setUser({ motion: m as Settings['motion'] })}><span>{t(`settings.motions.${m}`)}</span></button>
           {/each}
         </div>
         <p class="note">{t('settings.motionHint')}</p>
@@ -257,7 +238,7 @@
     <ul class="rows">
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" checked={app.autostart ?? true} onchange={(e) => setAutostart(e.currentTarget.checked)} />
+          <input type="checkbox" role="switch" aria-label={t('settings.autostart')} checked={app.autostart ?? true} onchange={(e) => setAutostart(e.currentTarget.checked)} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div>
@@ -275,7 +256,7 @@
         {@const e = draft.schedule[p]}
         <li class="plan" class:off={!e.enabled}>
           <label class="switch">
-            <input type="checkbox" bind:checked={draft.schedule[p].enabled} />
+            <input type="checkbox" role="switch" aria-label={t(`settings.plans.${p}.label`)} bind:checked={draft.schedule[p].enabled} />
             <span class="track"><span class="knob"></span></span>
           </label>
           <div class="pl">
@@ -284,10 +265,10 @@
           </div>
           <div class="days" role="group" aria-label={t('settings.weekdays')}>
             {#each DAY_IDS as d}
-              <button class="day" class:on={e.days.includes(d)} onclick={() => toggleDay(p, d)} disabled={!e.enabled}>{t(`days.${d}`)}</button>
+              <button class="day" class:on={e.days.includes(d)} aria-pressed={e.days.includes(d)} onclick={() => toggleDay(p, d)} disabled={!e.enabled}>{t(`days.${d}`)}</button>
             {/each}
           </div>
-          <input class="time mono" type="time" bind:value={draft.schedule[p].time} disabled={!e.enabled} aria-label={t('settings.time')} />
+          <TimePicker bind:value={draft.schedule[p].time} disabled={!e.enabled} label={t(`settings.plans.${p}.label`)} />
         </li>
       {/each}
     </ul>
@@ -307,7 +288,7 @@
         <div class="name">{t('settings.virus.interval')}</div>
         <div class="seg">
           {#each [1, 2, 4, 8] as h}
-            <button class:on={(draft.signatureIntervalHours ?? 1) === h} onclick={() => (draft!.signatureIntervalHours = h)}>{h === 1 ? t('settings.virus.everyHour') : t('settings.virus.everyHours', { n: h })}</button>
+            <button class:on={(draft.signatureIntervalHours ?? 1) === h} aria-pressed={(draft.signatureIntervalHours ?? 1) === h} onclick={() => (draft!.signatureIntervalHours = h)}>{h === 1 ? t('settings.virus.everyHour') : t('settings.virus.everyHours', { n: h })}</button>
           {/each}
         </div>
         <div class="hint">{t('settings.virus.intervalHint')}</div>
@@ -316,7 +297,7 @@
       {#if !isWindows}
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" checked={draft.extraSignatures ?? true} onchange={(e) => (draft!.extraSignatures = e.currentTarget.checked)} />
+          <input type="checkbox" role="switch" aria-label={t('settings.virus.extra')} checked={draft.extraSignatures ?? true} onchange={(e) => (draft!.extraSignatures = e.currentTarget.checked)} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div>
@@ -329,15 +310,15 @@
 
     <p class="label section-label">{t('settings.sections.onThreat')}</p>
     <div class="seg">
-      <button class:on={draft.scan.onThreat === 'report'} onclick={() => (draft!.scan.onThreat = 'report')}>{t('settings.report')}</button>
-      <button class:on={draft.scan.onThreat === 'quarantine'} onclick={() => (draft!.scan.onThreat = 'quarantine')}>{t('settings.quarantineNow')}</button>
+      <button class:on={draft.scan.onThreat === 'report'} aria-pressed={draft.scan.onThreat === 'report'} onclick={() => (draft!.scan.onThreat = 'report')}>{t('settings.report')}</button>
+      <button class:on={draft.scan.onThreat === 'quarantine'} aria-pressed={draft.scan.onThreat === 'quarantine'} onclick={() => (draft!.scan.onThreat = 'quarantine')}>{t('settings.quarantineNow')}</button>
     </div>
 
     <p class="label section-label">{t('settings.sections.scope')}</p>
     <ul class="rows">
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" bind:checked={draft.scan.includeMounts} />
+          <input type="checkbox" role="switch" aria-label={t('settings.mounts')} bind:checked={draft.scan.includeMounts} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div>
@@ -380,7 +361,7 @@
     <ul class="rows">
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" checked={settings.watcherEnabled} onchange={(e) => setUser({ watcherEnabled: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" aria-label={t('settings.watcherOn')} checked={settings.watcherEnabled} onchange={(e) => setUser({ watcherEnabled: e.currentTarget.checked })} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div>
@@ -399,7 +380,7 @@
       </li>
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" checked={settings.notifications} onchange={(e) => setUser({ notifications: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" aria-label={t('settings.notifications')} checked={settings.notifications} onchange={(e) => setUser({ notifications: e.currentTarget.checked })} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div>
@@ -410,7 +391,7 @@
     </ul>
 
     <!-- Updates für Vigil selbst -->
-    <p class="label section-label">{t('settings.sections.updates')}</p>
+    <p class="label section-label" id="sec-updates">{t('settings.sections.updates')}</p>
     <ul class="rows">
       <li class="opt update">
         <div class="grow">
@@ -423,7 +404,7 @@
           {#if installing}<UpdateProgress />{/if}
           {#if app.update?.available && notes && !installing}
             <details class="notes" transition:slide>
-              <summary>{t('settings.update.notes')}</summary>
+              <summary><Icon name="chevron" size={14} />{t('settings.update.notes')}</summary>
               <pre>{notes}</pre>
             </details>
           {/if}
@@ -437,19 +418,19 @@
       {#if draft?.updates}
         <li class="opt">
           <label class="switch">
-            <input type="checkbox" bind:checked={draft.updates.auto} />
+            <input type="checkbox" role="switch" aria-label={t('settings.update.auto')} bind:checked={draft.updates.auto} />
             <span class="track"><span class="knob"></span></span>
           </label>
           <div class="grow">
             <div class="name">{t('settings.update.auto')}</div>
             <div class="hint">{t('settings.update.autoHint')}</div>
           </div>
-          <input class="time mono" type="time" bind:value={draft.updates.time} disabled={!draft.updates.auto} aria-label={t('settings.time')} />
+          <TimePicker bind:value={draft.updates.time} disabled={!draft.updates.auto} label={t('settings.update.auto')} />
         </li>
       {/if}
       <li class="opt">
         <label class="switch">
-          <input type="checkbox" checked={settings.updateNotify} onchange={(e) => setUser({ updateNotify: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" aria-label={t('settings.update.notify')} checked={settings.updateNotify} onchange={(e) => setUser({ updateNotify: e.currentTarget.checked })} />
           <span class="track"><span class="knob"></span></span>
         </label>
         <div class="name">{t('settings.update.notify')}</div>
@@ -471,7 +452,7 @@
 
     <p class="label section-label">{t('settings.sections.about')}</p>
     <div class="about">
-      <span class="display brandword">vigil</span>
+      <VigilMark /><span class="display brandword">vigil</span>
       <div>
         <div>{t('settings.about.version', { v: app.info?.version ?? '' }) + (proSuffix ? ` ${proSuffix}` : '')} · {t('settings.about.license', { l: app.info?.license ?? 'GPL-3.0-or-later' })}</div>
         <div class="hint">{t('settings.about.engine')}</div>
@@ -529,7 +510,7 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .fonts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .tile,
   .swatch,
@@ -557,78 +538,20 @@
   .tile.on,
   .swatch.on,
   .font.on {
-    border-color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--text);
-  }
-  .font:disabled {
-    opacity: 0.4;
-    cursor: default;
+    border-color: var(--safe);
+    background: rgba(var(--safe-rgb), .05);
+    box-shadow: inset 0 0 0 .5px var(--safe);
   }
   .preview {
-    height: 76px;
-    background: var(--bg-sunk);
-    border-radius: calc(var(--radius) - 1px);
+    width: 100%;
+    height: clamp(110px, 14vh, 156px);
+    color: var(--safe);
+    background: radial-gradient(ellipse at center, rgba(var(--safe-rgb),.08), transparent 75%), var(--bg-sunk);
+    border-radius: calc(var(--radius) - 3px);
     overflow: hidden;
   }
-  .preview svg {
-    width: 100%;
-    height: 100%;
-  }
-  .p-feld rect {
-    fill: var(--text-faint);
-  }
-  .p-feld rect.lit {
-    fill: var(--safe);
-  }
-  .p-feld .pw {
-    font: 800 22px var(--font-display);
-    fill: var(--text);
-    font-variation-settings: var(--display-fvs);
-  }
-  .orb {
-    fill: none;
-    stroke: var(--text-faint);
-    stroke-width: 1.4;
-    stroke-dasharray: 1 3.5;
-    transform-origin: 80px 35px;
-    animation: spin var(--s) linear infinite;
-  }
-  .core {
-    fill: var(--safe);
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .tm {
-    font: 600 8.5px var(--font-mono);
-    fill: var(--safe);
-  }
-  .tm.dim {
-    fill: var(--text-faint);
-  }
-  .tm.big {
-    font-size: 12px;
-    fill: var(--text);
-  }
-  .bf {
-    stroke: var(--text-dim);
-    stroke-width: 0.8;
-    fill-opacity: 1;
-  }
-  .bf:not([fill]) {
-    fill: none;
-  }
-  .hl {
-    stroke: var(--safe);
-    stroke-width: 0.8;
-  }
-  .dimline {
-    stroke: var(--text-faint);
-    stroke-width: 0.6;
-  }
   .tile-text {
+    padding: 3px 4px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -643,39 +566,39 @@
     font-size: 12.5px;
     color: var(--text-dim);
   }
+  .swatch { padding: 6px; gap: 5px; }
+  .swatch .name { padding: 1px 5px 3px; justify-content: space-between; }
+  .swatch.on .name { color: var(--safe); }
   .halves {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    height: 46px;
-    border-radius: calc(var(--radius) - 1px);
+    height: 48px;
+    border-radius: 6px;
     overflow: hidden;
     border: 1px solid var(--line);
   }
   .halves > span {
-    position: relative;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(ellipse at 30% 120%, rgba(var(--glow-rgb, var(--safe-rgb)),.65), transparent 70%),
+      var(--bg);
   }
   .halves i {
-    position: absolute;
-    left: 10px;
-    top: 10px;
-    width: 9px;
-    height: 9px;
+    width: 25px;
+    height: 25px;
+    border: 3px solid var(--safe);
+    border-right-color: transparent;
     border-radius: 50%;
+    transform: rotate(-35deg);
+    background: radial-gradient(circle, var(--safe) 0 3px, transparent 4px);
+    transition: transform .45s var(--ease-out);
   }
-  .halves b {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 11px;
-    height: 3px;
-    border-radius: 2px;
-    opacity: 0.8;
-  }
+  .swatch:hover i { transform: rotate(30deg); }
   .sample {
-    font-size: 30px;
-    line-height: 1.15;
-    padding-bottom: 0.05em;
-    letter-spacing: -0.03em;
+    font-size: calc(33px * var(--display-scale));
+    line-height: 44px;
+    padding-right: .1em;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -704,8 +627,7 @@
     gap: 8px;
   }
   .plan.off .pl,
-  .plan.off .days,
-  .plan.off .time {
+  .plan.off .days {
     opacity: 0.45;
   }
   .pl {
@@ -750,21 +672,17 @@
     transition: all var(--t-fast) ease;
   }
   .day.on {
-    background: var(--text);
-    border-color: var(--text);
-    color: var(--bg);
+    background: rgba(var(--safe-rgb), .12);
+    border-color: rgba(var(--safe-rgb), .45);
+    color: var(--safe);
+  }
+  .day:enabled:hover, .seg button:hover {
+    color: var(--safe);
+    border-color: var(--safe);
+    background-color: rgba(var(--safe-rgb), .08);
   }
   .day:disabled {
     cursor: default;
-  }
-  .time {
-    height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--bg-sunk);
-    color: var(--text);
-    font-size: 13px;
   }
   .switch {
     position: relative;
@@ -772,6 +690,8 @@
     cursor: pointer;
   }
   .switch input {
+    appearance: none;
+    margin: 0;
     position: absolute;
     opacity: 0;
     inset: 0;
@@ -806,10 +726,6 @@
     outline: 1.5px solid var(--text);
     outline-offset: 2px;
   }
-  :global(:root[data-look='terminal']) .track,
-  :global(:root[data-look='terminal']) .knob {
-    border-radius: 0;
-  }
   .seg {
     display: inline-flex;
     border: 1px solid var(--line-strong);
@@ -825,7 +741,7 @@
     height: 32px;
     padding: 0 14px;
     border: 0;
-    border-radius: 3px;
+    border-radius: 7px;
     background: none;
     color: var(--text-dim);
     font-weight: 540;
@@ -833,9 +749,9 @@
     transition: all var(--t-fast) ease;
   }
   .seg button.on {
-    background: var(--bg-raised);
-    color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
+    background: rgba(var(--safe-rgb), .1);
+    color: var(--safe);
+    box-shadow: inset 0 0 0 1px rgba(var(--safe-rgb), .32);
   }
   .pathrow {
     display: flex;
@@ -847,7 +763,16 @@
   .add {
     align-self: flex-start;
   }
+  .notes summary::-webkit-details-marker { display: none; }
+  .notes summary :global(svg) { transition: transform var(--t-fast) ease; }
+  .notes[open] summary :global(svg) { transform: rotate(90deg); }
+  .notes summary:hover { color: var(--safe); }
   .notes summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    list-style: none;
+    border-radius: 4px;
     margin-top: 8px;
     color: var(--text-dim);
     font-size: 13px;

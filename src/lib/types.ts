@@ -112,9 +112,29 @@ export interface Config {
   extraSignatures?: boolean
 }
 
-export type Look = 'feld' | 'orbit' | 'terminal' | 'blaupause'
-export type Palette = 'graphit' | 'tinte' | 'glut' | 'fjord' | 'moos'
-export type FontId = 'bricolage' | 'archivo' | 'syne' | 'unbounded' | 'instrument' | 'bigshoulders'
+export const looks = ['feld', 'orbit', 'terminal', 'blaupause'] as const
+export type Look = (typeof looks)[number]
+export const palettes = ['aurora', 'kobalt', 'nebula', 'sakura', 'solar', 'graphit', 'tinte', 'glut', 'fjord', 'moos'] as const
+export type Palette = (typeof palettes)[number]
+export const fonts = [
+  { id: 'bricolage', name: 'Bricolage Grotesque' },
+  { id: 'outfit', name: 'Outfit Light' },
+  { id: 'nunito', name: 'Nunito Black' },
+  { id: 'exo', name: 'Exo 2 Italic' },
+  { id: 'unbounded', name: 'Unbounded' },
+  { id: 'bigshoulders', name: 'Big Shoulders' },
+  { id: 'jetbrains', name: 'JetBrains Mono' },
+  { id: 'oxanium', name: 'Oxanium' },
+] as const
+export type FontId = (typeof fonts)[number]['id']
+
+// Bei älteren Einstellungen bleibt eine ähnliche, verfügbare Schrift ausgewählt.
+export function resolveFont(id: string): FontId {
+  if (id === 'instrument') return 'bricolage'
+  if (id === 'syne') return 'unbounded'
+  if (id === 'archivo') return 'bigshoulders'
+  return fonts.find(font => font.id === id)?.id ?? 'bricolage'
+}
 
 export interface Settings {
   theme: 'system' | 'dark' | 'light'

@@ -127,7 +127,7 @@
 
   <p class="label section-label">{t('findings.open')}</p>
   {#if open.length === 0 && watcherHits.length === 0}
-    <p class="empty" in:fade>{t('findings.none')}</p>
+    <p class="empty clean" in:fade><Icon name="check" size={22} />{t('findings.none')}</p>
   {:else}
     <ul class="rows">
       {#each open as o (o.threat.path)}
@@ -135,7 +135,7 @@
           <span class="pulse"></span>
           <div class="what">
             <div class="sig mono">{o.threat.signature}</div>
-            <div class="path mono" title={o.threat.path}><span class="d">{dir(o.threat.path)}</span><span class="f">{base(o.threat.path)}</span></div>
+            <div class="path mono" data-tip={o.threat.path}><span class="d">{dir(o.threat.path)}</span><span class="f">{base(o.threat.path)}</span></div>
             <div class="when">{t('findings.meta', { kind: kindLabel(o.reportKind), when: relative(o.foundAt), size: bytes(o.threat.size) })}</div>
           </div>
           <div class="acts">
@@ -152,7 +152,7 @@
           <span class="pulse"></span>
           <div class="what">
             <div class="sig mono">{w.detail}</div>
-            <div class="path mono" title={w.path}><span class="d">{dir(w.path)}</span><span class="f">{base(w.path)}</span></div>
+            <div class="path mono" data-tip={w.path}><span class="d">{dir(w.path)}</span><span class="f">{base(w.path)}</span></div>
             <div class="when">{t('findings.watcher', { when: relative(w.at) })}</div>
           </div>
           <div class="acts">
@@ -189,7 +189,7 @@
               {#each g.items.slice(0, 80) as h (h.path)}
                 <li>
                   <div class="what">
-                    <div class="path mono" title={h.path}><span class="d">{dir(h.path)}</span><span class="f">{base(h.path)}</span></div>
+                    <div class="path mono" data-tip={h.path}><span class="d">{dir(h.path)}</span><span class="f">{base(h.path)}</span></div>
                     <div class="when">{h.signature} · {h.reportId ? relative(h.when) : `${t('findings.hints.watcher')}, ${relative(h.when)}`}</div>
                   </div>
                   <div class="acts">
@@ -208,7 +208,7 @@
 
   <p class="label section-label">{t('findings.quarantine')}</p>
   {#if quarantine.length === 0}
-    <p class="empty">{t('findings.empty')}</p>
+    <p class="empty"><Icon name="lock" size={20} />{t('findings.empty')}</p>
   {:else}
     <ul class="rows">
       {#each quarantine as q (q.id)}
@@ -216,7 +216,7 @@
           <span class="lock"><Icon name="lock" size={15} /></span>
           <div class="what">
             <div class="sig mono">{q.signature}</div>
-            <div class="path mono" title={q.originalPath}><span class="d">{dir(q.originalPath)}</span><span class="f">{base(q.originalPath)}</span></div>
+            <div class="path mono" data-tip={q.originalPath}><span class="d">{dir(q.originalPath)}</span><span class="f">{base(q.originalPath)}</span></div>
             <div class="when">{t('findings.lockedAt', { when: dateTime(q.quarantinedAt), size: bytes(q.size) })}</div>
           </div>
           <div class="acts">
@@ -231,14 +231,23 @@
 </div>
 
 <style>
+  .clean {
+    border-color: rgba(var(--safe-rgb), .23);
+    background: rgba(var(--safe-rgb), .06);
+    color: var(--safe);
+    font-weight: 600;
+  }
   .hit,
   .qrow {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
     align-items: center;
     gap: 16px;
-    padding: 16px 0;
-    background: var(--bg);
+    padding: 20px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-raised);
   }
   .qrow {
     color: var(--text-dim);

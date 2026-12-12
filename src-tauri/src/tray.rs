@@ -16,7 +16,8 @@ const WARN: &[u8] = include_bytes!("../icons/tray/warn.png");
 const THREAT: &[u8] = include_bytes!("../icons/tray/threat.png");
 const SETUP: &[u8] = include_bytes!("../icons/tray/setup.png");
 const PAUSED: &[u8] = include_bytes!("../icons/tray/paused.png");
-const FRAMES: [&[u8]; 12] = [
+const PULSE: &[u8] = include_bytes!("../icons/tray/pulse.png");
+const FRAMES: [&[u8]; 24] = [
     include_bytes!("../icons/tray/scan-00.png"),
     include_bytes!("../icons/tray/scan-01.png"),
     include_bytes!("../icons/tray/scan-02.png"),
@@ -29,6 +30,18 @@ const FRAMES: [&[u8]; 12] = [
     include_bytes!("../icons/tray/scan-09.png"),
     include_bytes!("../icons/tray/scan-10.png"),
     include_bytes!("../icons/tray/scan-11.png"),
+    include_bytes!("../icons/tray/scan-12.png"),
+    include_bytes!("../icons/tray/scan-13.png"),
+    include_bytes!("../icons/tray/scan-14.png"),
+    include_bytes!("../icons/tray/scan-15.png"),
+    include_bytes!("../icons/tray/scan-16.png"),
+    include_bytes!("../icons/tray/scan-17.png"),
+    include_bytes!("../icons/tray/scan-18.png"),
+    include_bytes!("../icons/tray/scan-19.png"),
+    include_bytes!("../icons/tray/scan-20.png"),
+    include_bytes!("../icons/tray/scan-21.png"),
+    include_bytes!("../icons/tray/scan-22.png"),
+    include_bytes!("../icons/tray/scan-23.png"),
 ];
 
 // Fortschrittsring in 5-Prozent-Schritten, je mit großem und kleinem Mittelpunkt (Pulsieren)
@@ -131,13 +144,14 @@ fn compute(app: &AppHandle, threats: usize) -> View {
     if let Some(j) = job.as_ref().filter(|j| job_active(j)) {
         let total = j.get("total").and_then(|x| x.as_u64()).unwrap_or(0);
         let scanned = j.get("scanned").and_then(|x| x.as_u64()).unwrap_or(0);
-        let pct = if total > 0 { Some(((scanned * 100) / total).min(100) as u32) } else { None };
+        let counting = j.get("phase").and_then(|p| p.as_str()) == Some("counting");
+        let pct = if total > 0 && !counting { Some(((scanned * 100) / total).min(100) as u32) } else { None };
         let paused = j.get("phase").and_then(|p| p.as_str()) == Some("paused");
         let detail = tr(&format!("{scanned} von {total} Dateien"), &format!("{scanned} of {total} files"));
         return View {
             mode: if paused { Mode::Paused } else { Mode::Scanning },
             percent: pct,
-            status: if paused { tr("Prüfung pausiert", "Scan paused") } else { tr(&format!("Prüft, {} %", pct.unwrap_or(0)), &format!("Scanning, {} %", pct.unwrap_or(0))) },
+            status: if paused { tr("Prüfung pausiert", "Scan paused") } else if counting { tr("Zählt Dateien", "Counting files") } else { tr(&format!("Prüft, {} %", pct.unwrap_or(0)), &format!("Scanning, {} %", pct.unwrap_or(0))) },
             detail,
             sig: sig_text,
             update: update_text,
@@ -252,10 +266,61 @@ fn write_status(app: &AppHandle, view: &View, threats: usize) {
 }
 
 // 10 Bilder je Sekunde: Ring drehen; Zustand und Texte jede Sekunde, Funde alle 5 s neu lesen
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Frame {
+    Rest(Mode),
+    Spin(usize),
+    Pulse(u8),
+    Progress(usize, u8),
+}
+
+// Die Kurve läuft von 0 bis 8 und zurück. Nur geänderte Bilder gehen an den Desktop.
+fn frame_at(mode: Mode, percent: Option<u32>, tick: usize, quiet: bool) -> Frame {
+    const BEAT: [u8; 12] = [0, 1, 2, 4, 6, 7, 8, 7, 6, 4, 2, 1];
+    let tick = if quiet { 0 } else { tick };
+    match (mode, percent) {
+        (Mode::Scanning, None) => Frame::Spin(tick % FRAMES.len()),
+        (Mode::Scanning, Some(p)) => Frame::Progress((p.min(100) / 5) as usize, BEAT[(tick / 2) % BEAT.len()]),
+        (Mode::Safe, _) => {
+            // Im Leerlauf nur alle 14 Sekunden ein sanfter Puls.
+            let step = tick % 28;
+            if step < 6 { Frame::Pulse(BEAT[step * 2]) } else { Frame::Rest(mode) }
+        }
+        _ => Frame::Rest(mode),
+    }
+}
+
+// Nur der leuchtende Mittelpunkt ändert sich zwischen den zwei Bildern.
+fn blend(a: &[u8], b: &[u8], amount: u8) -> Option<Image<'static>> {
+    let a = icon(a)?;
+    if amount == 0 { return Some(a); }
+    let b = icon(b)?;
+    let t = u16::from(amount);
+    let rgba = a.rgba().iter().zip(b.rgba()).map(|(&x, &y)| {
+        ((u16::from(x) * (8 - t) + u16::from(y) * t + 4) / 8) as u8
+    }).collect();
+    Some(Image::new_owned(rgba, a.width(), a.height()))
+}
+
+fn render(frame: Frame) -> Option<Image<'static>> {
+    match frame {
+        Frame::Spin(i) => icon(FRAMES[i]),
+        Frame::Progress(i, level) => blend(PROG[i][0], PROG[i][1], level),
+        Frame::Pulse(level) => blend(SAFE, PULSE, level),
+        Frame::Rest(mode) => icon(match mode {
+            Mode::Setup => SETUP,
+            Mode::Paused => PAUSED,
+            Mode::Threat => THREAT,
+            Mode::Warn => WARN,
+            _ => SAFE,
+        }),
+    }
+}
+
 fn run(app: AppHandle, tray: tauri::tray::TrayIcon, items: TrayItems) {
-    let mut frame = 0usize;
-    let mut pulse_tick = 0u32;
-    let mut last_icon = 0usize;
+    let mut tick = 0usize;
+    let mut quiet = false;
+    let mut last_frame = None;
     let mut last_mode: Option<Mode> = None;
     let mut last_texts = String::new();
     let mut last_title: Option<String> = None;
@@ -272,6 +337,7 @@ fn run(app: AppHandle, tray: tauri::tray::TrayIcon, items: TrayItems) {
         }
         if force || view_at.elapsed() > Duration::from_secs(1) {
             view = compute(&app, threats);
+            quiet = crate::settings::load().motion == "ruhig";
             view_at = Instant::now();
             // Texte nur bei Änderung setzen
             let action_text = match view.mode {
@@ -310,39 +376,57 @@ fn run(app: AppHandle, tray: tauri::tray::TrayIcon, items: TrayItems) {
                 last_title = title;
             }
         }
-        // Symbol: beim Prüfen füllt sich der Ring mit dem Fortschritt und der Punkt pulsiert;
-        // solange gezählt wird (noch kein Fortschritt), dreht sich der Ring
-        if view.mode == Mode::Scanning {
-            pulse_tick = pulse_tick.wrapping_add(1);
-            let bytes = match view.percent {
-                Some(p) => PROG[(p.min(100) / 5) as usize][((pulse_tick / 5) % 2) as usize],
-                None => {
-                    frame = (frame + 1) % FRAMES.len();
-                    FRAMES[frame]
-                }
-            };
-            let key = bytes.as_ptr() as usize;
-            if key != last_icon {
-                if let Some(i) = icon(bytes) {
-                    let _ = tray.set_icon(Some(i));
-                }
-                last_icon = key;
-            }
-            last_mode = Some(Mode::Scanning);
-        } else if last_mode != Some(view.mode) {
-            let bytes = match view.mode {
-                Mode::Setup => SETUP,
-                Mode::Paused => PAUSED,
-                Mode::Threat => THREAT,
-                Mode::Warn => WARN,
-                _ => SAFE,
-            };
-            if let Some(i) = icon(bytes) {
-                let _ = tray.set_icon(Some(i));
-            }
-            last_icon = bytes.as_ptr() as usize;
+        if last_mode != Some(view.mode) {
+            tick = 0;
             last_mode = Some(view.mode);
         }
-        std::thread::sleep(Duration::from_millis(if view.mode == Mode::Scanning { 100 } else { 500 }));
+        let frame = frame_at(view.mode, view.percent, tick, quiet);
+        if last_frame != Some(frame) {
+            if let Some(image) = render(frame) {
+                // Infobereich und Fenstersymbol bleiben auch beim Minimieren synchron.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_icon(image.clone());
+                }
+                let _ = tray.set_icon(Some(image));
+                last_frame = Some(frame);
+            }
+        }
+        tick = tick.wrapping_add(1);
+        let delay = if view.mode == Mode::Scanning && !quiet { 100 } else { 500 };
+        std::thread::sleep(Duration::from_millis(delay));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quiet_keeps_progress_but_stops_motion() {
+        for tick in 0..60 {
+            assert_eq!(frame_at(Mode::Scanning, None, tick, true), Frame::Spin(0));
+            assert_eq!(frame_at(Mode::Scanning, Some(47), tick, true), Frame::Progress(9, 0));
+            assert_eq!(frame_at(Mode::Safe, None, tick, true), Frame::Pulse(0));
+            assert_eq!(frame_at(Mode::Paused, Some(47), tick, false), Frame::Rest(Mode::Paused));
+        }
+    }
+
+    #[test]
+    fn native_frames_are_valid() {
+        let check = |frame| {
+            let image = render(frame).unwrap();
+            assert_eq!((image.width(), image.height(), image.rgba().len()), (64, 64, 64 * 64 * 4));
+        };
+        for mode in [Mode::Setup, Mode::Paused, Mode::Threat, Mode::Warn, Mode::Safe] {
+            check(Frame::Rest(mode));
+        }
+        for tick in 0..28 {
+            check(frame_at(Mode::Scanning, None, tick, false));
+            check(frame_at(Mode::Safe, None, tick, false));
+        }
+        for p in (0..=100).step_by(5) {
+            check(frame_at(Mode::Scanning, Some(p), 6, false));
+        }
+        assert_eq!(frame_at(Mode::Scanning, Some(101), 0, false), Frame::Progress(20, 0));
     }
 }

@@ -2,7 +2,7 @@
   // Look „Feld“: Lichtmarken stehen für Dateien. Ruhig atmend im geschützten Zustand,
   // während einer Prüfung beschriftete Bereiche, eine Prüffront und Teilchen, die zur Front strömen.
   import { onMount } from 'svelte'
-  import { bands, fitCanvas, frontPosition, loop, readColors, seeded, smooth, softGlow, type Band, type Colors, type SceneProps } from './scene'
+  import { bands, fitCanvas, frontPosition, loop, readColors, seeded, shieldPath, smooth, softGlow, type Band, type Colors, type SceneProps } from './scene'
 
   let { mode, progress = 0, segments = [], segmentIndex = 0, scanned = 0, threats = 0, pulse = 0, labels = [] }: SceneProps = $props()
 
@@ -17,6 +17,7 @@
     size: number
     hash: number
     lens: number
+    inside: boolean
   }
   interface Ring {
     x: number
@@ -60,15 +61,20 @@
 
   function build() {
     ;({ W, H, dpr } = fitCanvas(host, canvas))
-    const gap = W < 700 ? 13 : 15
+    // Die Kontur wird nur beim Größenwechsel berechnet.
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const shield = new Path2D(shieldPath)
+    const scale = Math.min(H / 330, W / 320)
+    const gap = Math.max(7, H / 55)
     const rnd = seeded()
     const next: Pt[] = []
     for (let y = gap * 0.6; y < H; y += gap) {
       for (let x = gap * 0.6; x < W; x += gap) {
         const r = rnd()
         next.push({
-          x: x + (rnd() - 0.5) * gap * 0.62,
-          y: y + (rnd() - 0.5) * gap * 0.62,
+          x, y,
+          inside: ctx.isPointInPath(shield, (x - W / 2) / scale + 220, (y - H / 2) / scale + 220),
           base: 0.2 + rnd() * 0.36,
           phase: rnd() * Math.PI * 2,
           size: r > 0.93 ? 2.3 : r > 0.6 ? 1.7 : 1.25,
@@ -117,7 +123,7 @@
     const scanning = mode === 'scanning' || mode === 'paused'
     const target = scanning ? frontPosition(segments, layout, segmentIndex, scanned, progress) : 0
     shownFront += (target - shownFront) * (reduced ? 1 : 0.07)
-    const front = shownFront * (W + 120) - 60
+    const front = shownFront * W
     const tint = mode === 'warn' ? colors.warn : colors.safe
     const frontRgb = mode === 'paused' ? colors.warn : colors.safe
     const bloom = Math.max(0, 1 - (now - bloomAt) / 1400)
@@ -168,7 +174,15 @@
         lit = Math.max(lit, wv * bloom)
         size += wv * 1.6 * bloom
       }
-      a = Math.min(1, a + p.lens * 0.55) * edge
+      if (p.inside) {
+        size += 1.25
+        a += .24
+        lit = Math.max(lit, .22)
+      } else {
+        a *= .52
+        size *= .75
+      }
+      a = Math.min(1, a + p.lens * .55) * edge
 
       if (colors.light) {
         // Heller Modus, „Tinte auf Papier“: runde, zarte Punkte. Was sich bewegt (Welle, Front, Maus),
@@ -223,8 +237,8 @@
       ctx.textBaseline = 'top'
       for (let i = 0; i < layout.length; i++) {
         const b = layout[i]
-        const x0 = b.start * (W + 120) - 60
-        const x1 = b.end * (W + 120) - 60
+        const x0 = b.start * W
+        const x1 = b.end * W
         if (i > 0 && x0 > 0 && x0 < W) {
           ctx.globalAlpha = boost(0.12)
           ctx.fillStyle = `rgb(${colors.dot})`
@@ -272,12 +286,12 @@
       g.addColorStop(1, `rgba(${frontRgb},0)`)
       ctx.globalAlpha = 1
       ctx.fillStyle = g
-      ctx.fillRect(front, 0, 1, H)
+      ctx.fillRect(front, 0, 2, H)
       const glow = ctx.createLinearGradient(front - 70, 0, front + 4, 0)
       glow.addColorStop(0, `rgba(${frontRgb},0)`)
-      glow.addColorStop(1, `rgba(${frontRgb},0.07)`)
+      glow.addColorStop(1, `rgba(${frontRgb},0.18)`)
       ctx.fillStyle = glow
-      ctx.fillRect(front - 70, 0, 74, H)
+      ctx.fillRect(front - 70, 32, 74, H - 32)
     }
 
     // Glühende Funde mit Wellenringen
@@ -329,7 +343,7 @@
   // Neuer Fund während der Prüfung: Druckwelle an der Front, Glutpunkt bleibt stehen
   $effect(() => {
     if (threats > lastThreats && (mode === 'scanning' || mode === 'paused') && W > 0) {
-      const x = Math.max(20, Math.min(W - 20, shownFront * (W + 120) - 60))
+      const x = Math.max(20, Math.min(W - 20, shownFront * W))
       const y = H * (0.25 + Math.random() * 0.45)
       hot = [...hot, { x, y, phase: Math.random() * 6 }].slice(-6)
       const now = performance.now()

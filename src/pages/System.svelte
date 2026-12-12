@@ -1,6 +1,7 @@
 <script lang="ts">
   // Systemcheck: Härtungswert, Prüfpunkte nach Bereichen, Reparaturen
   import { fade, fly, slide } from 'svelte/transition'
+  import { motionReduced } from '../components/scene'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
   import { invoke } from '@tauri-apps/api/core'
@@ -18,9 +19,9 @@
   const groups: CheckItem['category'][] = ['schutz', 'updates', 'netz', 'rootkit', 'haertung']
 
   // Härtungswert zählt beim Erscheinen hoch, der Bogen zieht mit
-  const index = new Tween(0, { duration: 1400, easing: cubicOut })
+  const index = new Tween(0, { easing: cubicOut })
   $effect(() => {
-    index.target = sys?.hardeningIndex ?? 0
+    index.set(sys?.hardeningIndex ?? 0, { duration: motionReduced() ? 0 : 900 })
   })
   const R = 54
   const C = 2 * Math.PI * R * 0.75
@@ -68,7 +69,7 @@
   </header>
 
   {#if !sys}
-    <p class="empty">{running ? t('system.runningLong') : t('system.none')}</p>
+    <p class="empty"><Icon name="system" size={24} />{running ? t('system.runningLong') : t('system.none')}</p>
   {:else}
     <div class="summary" in:fly={{ y: 12, duration: 500 }}>
       <div class="gauge" class:low={(sys.hardeningIndex ?? 100) < 55}>
@@ -109,7 +110,7 @@
                     </button>
                   {/if}
                   {#if it.list.length}
-                    <button class="more" onclick={() => (openId = openId === it.id ? null : it.id)} aria-label={t('system.details')}>
+                    <button class="more" data-tip={t('system.details')} onclick={() => (openId = openId === it.id ? null : it.id)} aria-label={t('system.details')}>
                       <span class="chev" class:open={openId === it.id}><Icon name="chevron" size={14} /></span>
                     </button>
                   {/if}
@@ -133,11 +134,11 @@
     display: flex;
     align-items: center;
     gap: 36px;
-    padding: 28px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  :global(:root[data-look='orbit']) .summary {
-    justify-content: center;
+    padding: 22px 32px;
+    margin-top: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: radial-gradient(ellipse 32% 170% at 0% 50%, rgba(var(--safe-rgb),.1), transparent), var(--bg-raised);
   }
   .gauge {
     position: relative;
@@ -151,12 +152,8 @@
   }
   circle {
     fill: none;
-    stroke-width: 5;
+    stroke-width: 7;
     stroke-linecap: round;
-  }
-  :global(:root[data-look='terminal']) circle {
-    stroke-linecap: butt;
-    stroke-dasharray: 2 3;
   }
   .track {
     stroke: var(--line);
@@ -177,7 +174,7 @@
   }
   .num .mono {
     font-size: 44px;
-    font-weight: 300;
+    font-weight: 550;
     letter-spacing: -0.05em;
     line-height: 1;
   }
@@ -190,20 +187,21 @@
   }
   .facts {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px 30px;
   }
   .facts div {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-weight: 560;
+    font-weight: 650;
+    font-size: 16px;
   }
   .facts p {
     margin: 8px 0 0;
     color: var(--text-dim);
-    max-width: 540px;
-    font-size: 13px;
+    flex-basis: 100%;
+    font-size: 14px;
   }
   .item {
     display: grid;

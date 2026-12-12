@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { listen } from '@tauri-apps/api/event'
   import TopBar from './components/TopBar.svelte'
+  import Tooltip from './components/Tooltip.svelte'
   import Toasts from './components/Toasts.svelte'
   import Confirm from './components/Confirm.svelte'
   import Overview from './pages/Overview.svelte'
@@ -39,6 +40,7 @@
     {/key}
   </main>
 </div>
+<Tooltip />
 <Toasts />
 <Confirm />
 

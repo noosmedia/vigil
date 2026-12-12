@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.8 (2026-12-12)
+
+### Neu
+- Neues Aussehen: Die Oberfläche ist komplett neu gestaltet, mit neuem Layout, neuen Grafiken und neuen Animationen.
+- Vier neue Ansichten: Schild, Radar, Signal und Ebenen. Jede zeigt beim Prüfen Fortschritt, aktuelle Datei und Funde gut lesbar an.
+- Fünf neue Farbwelten: Aurora, Kobalt, Nebula, Sakura und Solar, jeweils hell und dunkel. Die bisherigen Farbwelten bleiben wählbar.
+- Schnellzugriff oben rechts: Über das Palettensymbol lassen sich Ansicht, Farbwelt, Schrift, hell/dunkel und Bewegung direkt umschalten, ohne die Seite zu verlassen.
+- Neue Schriften: Outfit, Nunito, Exo 2 und Oxanium. Archivo, Instrument Sans und Syne sahen den anderen zu ähnlich und wurden entfernt. Wer eine davon gewählt hatte, bekommt automatisch eine ähnliche Schrift.
+
+### Geändert
+- Das Logo ist überarbeitet und besser animiert, in der App, neben der Uhr und in der Taskleiste. Beim Prüfen zeigt es den Fortschritt. Die Einstellung „Ruhig“ gilt auch für das Logo.
+- Hinweise beim Zeigen mit der Maus, die Uhrzeitwahl und die Schalter haben jetzt den Vigil-Stil statt der Systemvorgaben.
+- Der Update-Hinweis oben wird bei wenig Platz zu einem kleinen Symbol, damit die Menüleiste nicht verrutscht.
+
+---
+
+### New
+- New look: The interface has been completely redesigned, with a new layout, new graphics and new animations.
+- Four new views: Shield, Radar, Signal and Layers. Each shows progress, the current file and findings clearly while scanning.
+- Five new colour worlds: Aurora, Kobalt, Nebula, Sakura and Solar, each in light and dark. The previous colour worlds remain available.
+- Quick access at the top right: The palette icon lets you switch view, colour world, font, light/dark and motion directly without leaving the page.
+- New fonts: Outfit, Nunito, Exo 2 and Oxanium. Archivo, Instrument Sans and Syne looked too similar to the others and were removed. If you had chosen one of them, a similar font is used automatically.
+
+### Changed
+- The logo has been refined and is better animated, in the app, next to the clock and in the taskbar. While scanning it shows the progress. The "Calm" setting also applies to the logo.
+- Mouse-over hints, the time picker and the switches now use the Vigil style instead of the system defaults.
+- The update hint at the top turns into a small icon when space is tight, so the menu bar no longer shifts.
+
 ## 0.4.7 (2026-11-28)
 
 ### Geändert

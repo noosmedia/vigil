@@ -55,7 +55,8 @@
   .scrim {
     position: fixed;
     inset: 0;
-    background: rgba(8, 12, 11, 0.55);
+    background: rgba(5, 9, 15, .55);
+    backdrop-filter: blur(7px);
     z-index: 60;
   }
   .dialog {
@@ -66,7 +67,7 @@
     width: min(460px, calc(100vw - 40px));
     background: var(--bg-raised);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
+    border-radius: 18px;
     box-shadow: var(--shadow);
     padding: 24px;
     z-index: 61;
@@ -74,7 +75,8 @@
   h2 {
     margin: 0 0 8px;
     font-family: var(--font-display);
-    font-variation-settings: 'wdth' 82;
+    font-style: var(--display-style);
+    font-variation-settings: var(--display-fvs);
     font-weight: 620;
     font-size: 22px;
     letter-spacing: -0.01em;

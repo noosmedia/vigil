@@ -2,7 +2,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { isHint } from './types'
+import { isHint, resolveFont } from './types'
 import type { AppInfo, HelperResult, LicenseInfo, Live, OpenThreat, Report, Settings, Snapshot, UpdateInfo, WatcherEvent } from './types'
 import { toasts } from './toast.svelte'
 import { loc, setLanguage, t, tn } from './i18n.svelte'
@@ -222,6 +222,7 @@ class AppStore {
         invoke<Report[]>('reports'),
         invoke<OpenThreat[]>('open_threats'),
       ])
+      snap.settings.font = resolveFont(snap.settings.font)
       // Darstellung folgt immer den gespeicherten Einstellungen (auch bei Änderung von außen)
       if (!this.snap || JSON.stringify(this.snap.settings) !== JSON.stringify(snap.settings)) applyAppearance(snap.settings)
       this.snap = snap

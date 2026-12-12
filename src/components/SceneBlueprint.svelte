@@ -36,8 +36,7 @@
     index: number
   }
 
-  // Unten bleibt Platz für Statuswort und Satz
-  const PAD = $derived({ l: 28, r: 28, t: 54, b: Math.min(170, Math.max(40, H * 0.36)) })
+  const PAD = { l: 16, r: 16, t: 54, b: 26 }
   const scanning = $derived(mode === 'scanning' || mode === 'paused')
   const source = $derived<Segment[]>(segments.length ? segments : fallback)
   const names = $derived(segments.length ? labels : fallback.map((s) => s.label))
@@ -100,12 +99,15 @@
     return threatPaths.some((p) => c.path && (p === c.path || p.startsWith(c.path.endsWith('/') ? c.path : c.path + '/')))
   }
 
-  // Fadenkreuz: folgt der Schraffurkante oder wandert ruhig über die Zeichnung
+  // Die Markierung folgt auch bei reduzierter Bewegung direkt dem Fortschritt.
+  $effect(() => {
+    if (scanning && active && W && H) {
+      cross = { x: (active.x + active.w * activeFrac) / W, y: (active.y + active.h / 2) / H }
+    }
+  })
   onMount(() => {
     const ctl = loop(host, (now, reduced) => {
-      if (scanning && active) {
-        cross = { x: (active.x + active.w * activeFrac) / W, y: (active.y + active.h / 2) / H }
-      } else if (!reduced) {
+      if (!scanning && !reduced) {
         const t = now / 1000
         cross = { x: 0.5 + 0.32 * Math.sin(t * 0.13), y: 0.52 + 0.22 * Math.sin(t * 0.21 + 1) }
       }
@@ -151,9 +153,9 @@
       {@const threat = hasThreat(c)}
       <g class="cell {st}" class:threat style="--d: {i * 70}ms">
         {#if st === 'done' || st === 'idle'}
-          <rect x={c.x + 3} y={c.y + 3} width={Math.max(0, c.w - 6)} height={Math.max(0, c.h - 6)} fill="url(#bp-hatch)" class="fill" />
+          <rect rx="9" x={c.x + 3} y={c.y + 3} width={Math.max(0, c.w - 6)} height={Math.max(0, c.h - 6)} fill="url(#bp-hatch)" class="fill" />
         {:else if st === 'active'}
-          <rect
+          <rect rx="9"
             x={c.x + 3}
             y={c.y + 3}
             width={Math.max(0, c.w - 6)}
@@ -163,7 +165,7 @@
             style="transform: scaleX({activeFrac}); transform-origin: {c.x + 3}px 0px"
           />
         {/if}
-        <rect x={c.x + 3} y={c.y + 3} width={Math.max(0, c.w - 6)} height={Math.max(0, c.h - 6)} class="frame" pathLength="100" />
+        <rect rx="9" x={c.x + 3} y={c.y + 3} width={Math.max(0, c.w - 6)} height={Math.max(0, c.h - 6)} class="frame" pathLength="100" />
         {#if c.w > 70 && c.h > 34}
           <text x={c.x + 11} y={c.y + 20} class="name">{c.label.length > Math.floor(c.w / 7) ? c.label.slice(0, Math.max(3, Math.floor(c.w / 7) - 1)) + '…' : c.label}</text>
           {#if c.h > 52}<text x={c.x + 11} y={c.y + 35} class="count">{fmt(c.files)}</text>{/if}
@@ -249,25 +251,28 @@
     opacity: 0.45;
   }
   .cell.active .fill {
-    opacity: 0.75;
+    opacity: .48;
   }
   .grow {
     transition: transform 500ms var(--ease-out);
   }
   .cell.active .frame {
+    fill: rgba(var(--safe-rgb), .08);
     stroke: var(--safe);
     stroke-opacity: 0.95;
     stroke-width: 1.5;
   }
   .cell.open .frame {
-    stroke-dasharray: 3 4;
-    stroke-opacity: 0.35;
+    fill: var(--bg-raised);
+    stroke-opacity: .18;
   }
   .name,
   .count {
     font: 600 11px var(--font-mono);
     fill: var(--text);
-    opacity: 0.8;
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3;
   }
   .count {
     font-weight: 400;

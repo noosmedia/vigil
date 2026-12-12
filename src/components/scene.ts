@@ -2,6 +2,9 @@
 
 import type { Segment } from '../lib/types'
 
+// Gemeinsame Silhouette im Koordinatensystem 440 × 440
+export const shieldPath = 'M220 96 Q224 96 231 100 Q275 126 316 132 Q326 134 326 144 L326 201 C326 261 291 309 226 342 Q220 345 214 342 C149 309 114 261 114 201 L114 144 Q114 134 124 132 Q165 126 209 100 Q216 96 220 96Z'
+
 export type SceneMode = 'safe' | 'warn' | 'threat' | 'counting' | 'scanning' | 'paused' | 'setup'
 
 export interface SceneProps {
@@ -134,10 +137,13 @@ export function loop(host: HTMLElement, frame: (now: number, reduced: boolean) =
     kick()
   })
   io.observe(host)
-  const mo = new MutationObserver(() => {
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const syncMotion = () => {
     reduced = motionReduced()
     kick()
-  })
+  }
+  media.addEventListener('change', syncMotion)
+  const mo = new MutationObserver(syncMotion)
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion', 'data-theme', 'data-palette'] })
   document.addEventListener('visibilitychange', kick)
   kick()
@@ -148,6 +154,7 @@ export function loop(host: HTMLElement, frame: (now: number, reduced: boolean) =
       cancelAnimationFrame(raf)
       io.disconnect()
       mo.disconnect()
+      media.removeEventListener('change', syncMotion)
       document.removeEventListener('visibilitychange', kick)
     },
   }

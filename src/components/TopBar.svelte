@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Kopfleiste: Wortmarke, Navigation mit gleitender Markierung, Update-Hinweis, Thema
-  import { tick } from 'svelte'
+  // Kopfleiste mit Navigation, Update-Hinweis und Themenwechsel
   import { fly } from 'svelte/transition'
   import { app, type Page } from '../lib/store.svelte'
-  import { dateTime, relative } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
+  import VigilMark from './VigilMark.svelte'
+  import Appearance from './Appearance.svelte'
 
   const items = $derived<{ id: Page; label: string }[]>([
     { id: 'overview', label: t('nav.overview') },
@@ -17,23 +17,6 @@
     { id: 'settings', label: t('nav.settings') },
   ])
 
-  let nav = $state<HTMLElement | null>(null)
-  let marker = $state({ x: 0, w: 0, ready: false })
-
-  // Markierung unter den aktiven Punkt schieben
-  async function place() {
-    await tick()
-    const el = nav?.querySelector<HTMLElement>(`[data-id="${app.page}"]`)
-    if (!el) return
-    marker = { x: el.offsetLeft + 12, w: el.offsetWidth - 24, ready: true }
-  }
-
-  $effect(() => {
-    void app.page
-    void items
-    place()
-  })
-
   const theme = $derived(app.snap?.settings.theme ?? 'system')
   function cycleTheme() {
     if (!app.snap) return
@@ -41,48 +24,40 @@
     app.saveSettings({ ...app.snap.settings, theme: next })
   }
   const themeLabel = $derived(t(`nav.theme.${theme}`))
-  const status = $derived(app.status)
+  const updateLabel = $derived(app.update?.available ? t('nav.update') : t('nav.updatePro'))
   // Welche Teile neu sind, steht im Tooltip
   const updateTitle = $derived(
     [app.update?.available ? `Vigil ${app.update.latest ?? ''}` : '', app.proUpdateVersion ? `Vigil Pro ${app.proUpdateVersion}` : '']
       .filter(Boolean)
-      .join(', ') + ` · ${t('nav.updateTitle')}`,
+      .join(' · ') + `\n${t('nav.updateTitle')}`,
   )
 </script>
 
-<svelte:window onresize={place} />
-
 <header class="bar">
-  <div class="brand" class:scanning={status === 'scanning' || status === 'counting'} class:threat={status === 'threat'} class:warn={status === 'warn' || status === 'paused'}>
-    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
-      <circle class="ring" cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="52 14" stroke-linecap="round" />
-      <circle class="iris" cx="14" cy="14" r="3.2" />
-    </svg>
+  <div class="brand">
+    <VigilMark />
     <span class="word display">vigil</span>
-    {#if app.license?.active}<span class="pro-tag" in:fly={{ y: -4, duration: 360 }} title="Vigil Pro">Pro</span>{/if}
+    {#if app.license?.active}<span class="pro-tag" in:fly={{ y: -4, duration: 360 }} data-tip="Vigil Pro">Pro</span>{/if}
   </div>
 
-  <nav bind:this={nav} aria-label={t('nav.areas')}>
+  <nav aria-label={t('nav.areas')}>
     {#each items as it (it.id)}
       <button data-id={it.id} class:active={app.page === it.id} onclick={() => (app.page = it.id)} aria-current={app.page === it.id ? 'page' : undefined}>
-        {it.label}
+        <Icon name={it.id} size={17} />{it.label}
         {#if it.id === 'findings' && app.threatCount > 0}<span class="badge">{app.threatCount}</span>{/if}
       </button>
     {/each}
-    <span class="marker" class:ready={marker.ready} style="transform: translateX({marker.x}px); width: {marker.w}px"></span>
   </nav>
 
   <div class="right">
     {#if app.anyUpdate}
-      <button class="update" in:fly={{ y: -8, duration: 400 }} onclick={() => (app.page = 'settings')} title={updateTitle}>
-        <Icon name="arrowUp" size={13} />{app.update?.available ? t('nav.update') : t('nav.updatePro')}
+      <button class="update" in:fly={{ y: -8, duration: 400 }} onclick={() => app.goTo('settings', 'updates')} aria-label={updateLabel} data-tip={updateTitle}>
+        <Icon name="upgrade" size={17} /><span>{updateLabel}</span>
       </button>
     {/if}
-    {#if app.snap?.signatures}
-      <span class="sig mono" title={t('nav.sigTitle', { v: app.snap.signatures.version, date: app.snap.signatures.date ? dateTime(app.snap.signatures.date) : '' })}>{t('nav.sig', { age: relative(app.snap.signatures.checkedAt ?? app.snap.signatures.date) })}</span>
-    {/if}
-    <button class="icon-btn" onclick={cycleTheme} title={themeLabel} aria-label={themeLabel}>
-      <Icon name={theme === 'system' ? 'auto' : theme === 'dark' ? 'moon' : 'sun'} size={16} />
+    <Appearance />
+    <button class="icon-btn" onclick={cycleTheme} data-tip={themeLabel} aria-label={themeLabel}>
+      <Icon name={theme === 'system' ? 'auto' : theme === 'dark' ? 'moon' : 'sun'} size={18} />
     </button>
   </div>
 </header>
@@ -93,14 +68,11 @@
     z-index: 5;
     display: flex;
     align-items: center;
-    gap: 26px;
-    height: 54px;
+    gap: clamp(18px, 3.5vw, 64px);
+    height: 72px;
     padding: 0 var(--pad);
     border-bottom: 1px solid var(--line);
     background: var(--bg);
-  }
-  :global(:root[data-look='terminal']) .bar {
-    border-bottom-style: dashed;
   }
   .brand {
     display: flex;
@@ -108,52 +80,10 @@
     gap: 9px;
     color: var(--text);
   }
-  .mark {
-    width: 22px;
-    height: 22px;
-    animation: turn 24s linear infinite;
-  }
-  /* Während einer Prüfung dreht der Ring schneller */
-  .brand.scanning .mark {
-    animation-duration: 2.4s;
-  }
-  .iris {
-    fill: var(--safe);
-    transform-origin: 14px 14px;
-    animation: blink 7s var(--ease-inout) infinite;
-    transition: fill var(--t-normal) ease;
-  }
-  .brand.threat .iris {
-    fill: var(--threat);
-    animation: beat 1.4s var(--ease-inout) infinite;
-  }
-  .brand.warn .iris {
-    fill: var(--warn);
-  }
-  @keyframes turn {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes blink {
-    0%,
-    92%,
-    100% {
-      transform: scale(1);
-    }
-    95% {
-      transform: scale(0.25);
-    }
-  }
-  @keyframes beat {
-    50% {
-      transform: scale(1.35);
-    }
-  }
   /* Kleines „Pro“ oben rechts an der Wortmarke, nur bei freigeschalteter Lizenz */
   .pro-tag {
     align-self: flex-start;
-    margin: -3px 0 0 -5px;
+    margin: 0 0 0 1px;
     font-family: var(--font-body);
     font-size: 9.5px;
     font-weight: 700;
@@ -162,7 +92,8 @@
     color: var(--safe);
   }
   .word {
-    font-size: calc(21px * var(--display-scale));
+    font: 780 29px/1 'Hanken Grotesk Variable', sans-serif;
+    letter-spacing: -0.055em;
     line-height: 1;
     margin-top: -2px;
     text-transform: none;
@@ -185,18 +116,32 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 0 12px;
+    padding: 0 clamp(9px, 1.27vw, 24px);
     border: 0;
     background: none;
     color: var(--text-dim);
-    font-weight: 520;
+    font-weight: 590;
     white-space: nowrap;
     transition: color var(--t-fast) ease;
   }
-  nav button:hover,
-  nav button.active {
-    color: var(--text);
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--safe); }
+  nav button::after {
+    content: '';
+    position: absolute;
+    inset: auto 9px 0;
+    height: 2px;
+    background: var(--safe);
+    border-radius: 2px;
+    box-shadow: 0 -3px 14px rgba(var(--safe-rgb), .35);
+    transform: scaleX(0);
+    transition: transform 320ms var(--ease-out);
   }
+  nav button.active::after { transform: scaleX(1); }
+  nav button:focus-visible { outline-offset: -5px; }
+  nav button :global(svg) { transition: transform 240ms var(--ease-out); }
+  nav button:hover :global(svg) { transform: translateY(-2px); }
+  nav button[data-id='settings']:hover :global(svg) { transform: rotate(35deg); }
   .badge {
     min-width: 18px;
     height: 18px;
@@ -216,34 +161,19 @@
       opacity: 0;
     }
   }
-  .marker {
-    position: absolute;
-    left: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--text);
-    opacity: 0;
-    transition:
-      transform var(--t-normal) var(--ease-out),
-      width var(--t-normal) var(--ease-out),
-      opacity var(--t-fast) ease;
-  }
-  .marker.ready {
-    opacity: 1;
-  }
   .right {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 9px;
   }
   .update {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 26px;
+    height: 32px;
     padding: 0 10px;
     border: 1px solid rgba(var(--safe-rgb), 0.5);
-    border-radius: 13px;
+    border-radius: var(--radius);
     background: rgba(var(--safe-rgb), 0.1);
     color: var(--safe);
     font-size: 12px;
@@ -254,17 +184,12 @@
   .update:hover {
     background: rgba(var(--safe-rgb), 0.2);
   }
-  .sig {
-    font-size: 11.5px;
-    color: var(--text-faint);
-    white-space: nowrap;
-  }
   .icon-btn {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
-    border: 1px solid transparent;
+    border: 1px solid var(--line);
     border-radius: var(--radius);
     background: none;
     color: var(--text-dim);
@@ -272,11 +197,26 @@
   }
   .icon-btn:hover {
     color: var(--text);
-    border-color: var(--line);
+    background: var(--bg-raised);
   }
-  @media (max-width: 1100px) {
-    .sig {
-      display: none;
+  @media (max-width: 1340px) {
+    .bar { gap: clamp(16px, 2vw, 26px); }
+    nav button { padding-inline: clamp(7px, calc(4vw - 35px), 15px); }
+    .update { width: 36px; height: 36px; padding: 0; justify-content: center; position: relative; }
+    .update span { display: none; }
+    .update::after {
+      content: '';
+      position: absolute;
+      right: -2px;
+      top: -2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--safe);
+      box-shadow: 0 0 0 2px var(--bg);
     }
+  }
+  @media (max-width: 1020px) {
+    nav button :global(svg) { display: none; }
   }
 </style>

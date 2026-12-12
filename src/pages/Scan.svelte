@@ -41,10 +41,14 @@
     </div>
   </header>
 
-  <ul class="rows stagger">
+  <ul class="choices stagger">
     {#each kinds as k, i (k.id)}
       {@const r = last(k.id)}
       <li class="kind" style="--i: {i}">
+        <div class="art" aria-hidden="true">
+          <span class="orbit"></span>
+          <span class="emblem"><Icon name={k.id === 'quick' ? 'bolt' : k.id === 'full' ? 'system' : 'folder'} size={34} /></span>
+        </div>
         <div class="main">
           <h2 class="display">{k.title}</h2>
           <p>{k.text}</p>
@@ -64,9 +68,10 @@
     {/each}
   </ul>
 
-  <p class="label section-label">{t('scan.signatures')}</p>
   <div class="sig-row">
+    <Icon name="database" size={22} />
     <div>
+      <span class="label">{t('scan.signatures')}</span>
       <div class="big">{app.snap?.signatures ? t('scan.sigVersion', { v: app.snap.signatures.version }) : t('scan.noSig')}</div>
       <div class="faint">
         {#if app.snap?.signatures}{t('scan.sigText', { when: relative(app.snap.signatures.date), checked: relative(app.snap.signatures.checkedAt ?? app.snap.signatures.date) })}{:else}{t('scan.noClam')}{/if}
@@ -79,57 +84,90 @@
 </div>
 
 <style>
-  .kind {
+  .choices {
+    margin: 24px 0 18px;
+    padding: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 230px auto;
-    align-items: center;
-    gap: 28px;
-    padding: 24px 0;
-    transition: background-color var(--t-normal) ease;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 18px;
+    list-style: none;
   }
-  h2 {
-    margin: 0 0 4px;
-    font-size: calc(22px * var(--display-scale));
-    letter-spacing: calc(var(--display-tracking) * 0.4);
-  }
-  .main p {
-    margin: 0;
-    color: var(--text-dim);
-    max-width: 600px;
-  }
-  .meta {
+  .kind {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
+    padding: clamp(18px, 2vw, 32px);
+    border-radius: 18px;
+    background: radial-gradient(ellipse 75% 160px at 50% 0, rgba(var(--safe-rgb),.095), transparent), var(--bg-raised);
+    border: 1px solid var(--line);
+    transition: border-color .25s;
+  }
+  .kind:hover, .kind:focus-within { border-color: rgba(var(--safe-rgb),.45); }
+  .art {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    margin: 0 0 18px;
+    width: clamp(78px,11vh,116px);
+    aspect-ratio: 1;
+    color: var(--safe);
+    border-radius: 50%;
+    background: radial-gradient(rgba(var(--safe-rgb),.17), transparent 70%);
+  }
+  .orbit, .emblem {
+    grid-area: 1/1;
+    width: 100%;
+    height: 100%;
+    border: 1px dashed rgba(var(--safe-rgb),.38);
+    border-radius: 50%;
+  }
+  .orbit { animation: rotation 24s linear infinite paused; }
+  .orbit::after {
+    content: '';
+    display: block;
+    margin: -3px auto;
+    width: 6px;
+    height: 6px;
+    background: var(--safe);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--safe);
+  }
+  .emblem {
+    display: grid;
+    place-items: center;
+    width: 76%;
+    height: 76%;
+    border-style: solid;
+    background: rgba(var(--safe-rgb),.055);
+    transition: transform .45s var(--ease-spring);
+  }
+  .kind:hover .orbit, .kind:focus-within .orbit { animation-play-state: running; }
+  .kind:hover .emblem { transform: scale(1.09); }
+  @keyframes rotation { to { transform: rotate(360deg); } }
+  h2 { font-size: calc(23px * var(--display-scale)); margin: 0; line-height: 1.18; letter-spacing: -.025em; }
+  .main p { margin: 10px 0 18px; color: var(--text-dim); }
+  .meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: auto 0 14px;
     color: var(--text-dim);
+    font-size: 13px;
   }
-  .meta .mono {
-    font-size: 15px;
-    color: var(--text);
-  }
-  .faint {
-    color: var(--text-faint);
-  }
+  .meta .mono { color: var(--text); }
+  .kind .btn { justify-content: center; height: 42px; }
   .sig-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    padding: 16px 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    gap: 20px;
+    padding: 18px 24px;
+    background: var(--bg-raised);
+    border-radius: 16px;
+    border: 1px solid var(--line);
   }
-  .big {
-    font-size: 16px;
-    font-weight: 600;
-  }
-  @media (max-width: 900px) {
-    .kind {
-      grid-template-columns: 1fr auto;
-    }
-    .meta {
-      display: none;
-    }
-  }
+  .sig-row > :global(svg) { color: var(--safe); flex: none; }
+  .sig-row .btn { margin-left: auto; }
+  .big { display: inline; margin-left: 8px; font-size: 15px; font-weight: 650; }
+  .faint { color: var(--text-dim); }
+  @media (max-width: 850px) { .choices { grid-template-columns: 1fr; } }
 </style>
