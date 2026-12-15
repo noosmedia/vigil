@@ -68,9 +68,15 @@ pub fn lib_dir() -> PathBuf {
     program_dir().join("lib")
 }
 
-/// Umgebung für clamd, clamscan und freshclam.
-pub fn env() -> [(&'static str, String); 1] {
-    [("LD_LIBRARY_PATH", lib_dir().to_string_lossy().into_owned())]
+/// Umgebung für clamd, clamscan und freshclam. `CVD_CERTS_DIR` ist nötig, weil freshclam
+/// neue Virendaten mit einer eigenen Engine probeweise lädt, die CVDCertsDirectory aus der
+/// Einstellungsdatei nicht übernimmt (libfreshclam `fc_test_database`); ohne die Variable
+/// sucht sie die Zertifikate unter /usr/local/clamav/etc/certs.
+pub fn env() -> [(&'static str, String); 2] {
+    [
+        ("LD_LIBRARY_PATH", lib_dir().to_string_lossy().into_owned()),
+        ("CVD_CERTS_DIR", certs_dir().to_string_lossy().into_owned()),
+    ]
 }
 
 /// Ordner mit den Zertifikaten, mit denen ClamAV die Virendaten prüft.
