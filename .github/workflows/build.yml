@@ -61,7 +61,7 @@ jobs:
 
   windows:
     name: Windows (.exe)
-    # NSIS ab 3.09 nötig (Win\\RestartManager.nsh), Ubuntu 22.04 hat nur 3.08
+    # NSIS ab 3.09 nötig (Win\RestartManager.nsh), Ubuntu 22.04 hat nur 3.08
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
