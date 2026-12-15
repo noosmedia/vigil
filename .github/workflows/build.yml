@@ -69,7 +69,7 @@ jobs:
       - name: Systempakete
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mingw-w64 nsis gnupg unzip python3
+          sudo apt-get install -y --no-install-recommends mingw-w64 nsis gnupg unzip python3 libayatana-appindicator3-dev
       - uses: actions/setup-node@v4
         with:
           node-version: 22
