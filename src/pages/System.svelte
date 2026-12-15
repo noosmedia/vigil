@@ -34,13 +34,21 @@
     ok: sys?.items.filter((i) => i.status === 'ok').length ?? 0,
   })
 
+  const openers: Record<string, string> = {
+    'open-update-manager': 'open_update_manager',
+    'open-windows-security': 'open_windows_security',
+    'open-privacy-settings': 'open_privacy_settings',
+    'open-security-settings': 'open_security_settings',
+  }
+
   async function fix(item: CheckItem) {
     if (!item.fix) return
     const a = item.fix.action
-    // Öffnet ein Programm des Systems (Aktualisierungsverwaltung, unter Windows auch die Windows-Sicherheit)
-    if (a === 'open-update-manager' || a === 'open-windows-security') {
+    // Öffnet ein Programm des Systems (Aktualisierungsverwaltung, unter Windows auch die
+    // Windows-Sicherheit, unter macOS die Systemeinstellungen für Datenschutz und Sicherheit)
+    if (openers[a]) {
       try {
-        await invoke(a === 'open-update-manager' ? 'open_update_manager' : 'open_windows_security')
+        await invoke(openers[a])
       } catch (e) {
         toasts.show('error', t('system.managerFailed'), String(e))
       }
@@ -106,7 +114,7 @@
                 <div class="acts">
                   {#if it.fix}
                     <button class="btn small {it.status === 'critical' ? 'primary' : ''}" class:busy={app.pending[`fix:${it.fix.action}`]} onclick={() => fix(it)}>
-                      {#if it.fix.action === 'open-update-manager' || it.fix.action === 'open-windows-security'}<Icon name="external" size={13} />{/if}<span>{loc(it.fix, 'label')}</span>
+                      {#if openers[it.fix.action]}<Icon name="external" size={13} />{/if}<span>{loc(it.fix, 'label')}</span>
                     </button>
                   {/if}
                   {#if it.list.length}

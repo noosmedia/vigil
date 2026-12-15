@@ -10,14 +10,23 @@ use std::env;
 use std::path::{Path, PathBuf};
 
 /// Standard-Datenordner.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const DEFAULT_DATA_DIR: &str = "/var/lib/vigil";
 /// Standard-Konfigurationsordner.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const DEFAULT_CONFIG_DIR: &str = "/etc/vigil";
 /// Installationsort der Helfer.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const LIB_DIR: &str = "/usr/lib/vigil";
+
+/// macOS: Daten, Konfiguration und Helfer unter `/Library/Application Support/Vigil`
+/// (nur root darf schreiben). Die App selbst liegt in `/Applications/Vigil.app`.
+#[cfg(target_os = "macos")]
+pub const DEFAULT_DATA_DIR: &str = "/Library/Application Support/Vigil";
+#[cfg(target_os = "macos")]
+pub const DEFAULT_CONFIG_DIR: &str = "/Library/Application Support/Vigil/config";
+#[cfg(target_os = "macos")]
+pub const LIB_DIR: &str = "/Library/Application Support/Vigil/lib";
 
 /// Testbetrieb aktiv (`VIGIL_DEV=1`)?
 pub fn is_dev() -> bool {
@@ -181,10 +190,10 @@ pub fn freshclam_conf_path() -> Option<PathBuf> {
     if is_dev() {
         return dev_override("VIGIL_FRESHCLAM_CONF");
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     return Some(PathBuf::from("/etc/clamav/freshclam.conf"));
-    #[cfg(windows)]
-    return Some(crate::win::clamav::freshclam_conf());
+    #[cfg(any(windows, target_os = "macos"))]
+    return Some(crate::bundled_clamav::freshclam_conf());
 }
 
 /// `/var/lib/vigil/job.lock`
@@ -199,7 +208,7 @@ pub fn data_lock_path() -> PathBuf {
 }
 
 /// Ordner für Timer-Drop-ins. Im Testbetrieb `<VIGIL_CONFIG_DIR>/systemd`.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn systemd_unit_dir() -> PathBuf {
     if is_dev() {
         config_dir().join("systemd")
@@ -229,8 +238,9 @@ pub fn results_dir() -> PathBuf {
     data_dir().join("results")
 }
 
-/// `C:\ProgramData\Vigil\schedule.json`: letzte Läufe des Zeitplans im Vigil-Dienst.
-#[cfg(windows)]
+/// `C:\ProgramData\Vigil\schedule.json`: letzte Läufe des Zeitplans im Vigil-Dienst
+/// (unter macOS `/Library/Application Support/Vigil/schedule.json`).
+#[cfg(any(windows, target_os = "macos"))]
 pub fn schedule_state_path() -> PathBuf {
     data_dir().join("schedule.json")
 }

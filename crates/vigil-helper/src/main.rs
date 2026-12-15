@@ -14,7 +14,13 @@
 //! über UAC gestarteter Helfer hat keine Ausgabe, die die App lesen könnte; mit dem globalen
 //! Parameter `--result <kennung>` (vor `--lang`) schreibt er Exit-Code, stdout und stderr
 //! stattdessen nach `C:\ProgramData\Vigil\results\<kennung>.json`.
+//!
+//! macOS: `vigil-helper` läuft als LaunchDaemon (`mac-service`, root, siehe `macsvc.rs`) für die
+//! Prüfbefehle und über die Passwortabfrage von macOS für alle anderen Befehle. `mac-setup`
+//! richtet Dienst und ClamAV aus dem App-Bundle ein, `mac-remove` entfernt beides.
 
+#[cfg(target_os = "macos")]
+mod macsvc;
 mod net;
 #[cfg(windows)]
 mod winsvc;
@@ -71,9 +77,12 @@ const MANAGE_COMMANDS: &[&str] = &[
 ];
 /// Nur unter Windows: Dienstbetrieb und Einrichtung durch den Installer.
 #[cfg(windows)]
-const WINDOWS_COMMANDS: &[&str] = &["service", "service-install", "service-remove", "service-stop"];
-#[cfg(unix)]
-const WINDOWS_COMMANDS: &[&str] = &[];
+const PLATFORM_COMMANDS: &[&str] = &["service", "service-install", "service-remove", "service-stop"];
+/// Nur unter macOS: Dienstbetrieb, Einrichtung aus dem App-Bundle und Entfernen.
+#[cfg(target_os = "macos")]
+const PLATFORM_COMMANDS: &[&str] = &["mac-service", "mac-setup", "mac-remove"];
+#[cfg(target_os = "linux")]
+const PLATFORM_COMMANDS: &[&str] = &[];
 
 /// Fehler mit Exit-Code und vollständiger Meldung in beiden Sprachen.
 struct Fail {
@@ -283,7 +292,7 @@ fn run(mut args: Vec<OsString>, lang: Lang) -> Result<Done, Fail> {
         return Err(usage(tr!("Kein Befehl angegeben. Befehle: {}, {}.", "No command given. Commands: {}, {}.", s, m)));
     }
     let cmd = args.remove(0).to_string_lossy().into_owned();
-    if !SCAN_COMMANDS.contains(&cmd.as_str()) && !MANAGE_COMMANDS.contains(&cmd.as_str()) && !WINDOWS_COMMANDS.contains(&cmd.as_str()) {
+    if !SCAN_COMMANDS.contains(&cmd.as_str()) && !MANAGE_COMMANDS.contains(&cmd.as_str()) && !PLATFORM_COMMANDS.contains(&cmd.as_str()) {
         return Err(usage(tr!("Unbekannter Befehl: {}", "Unknown command: {}", cmd)));
     }
     if role == Role::Scan && !SCAN_COMMANDS.contains(&cmd.as_str()) {
@@ -303,13 +312,34 @@ fn run(mut args: Vec<OsString>, lang: Lang) -> Result<Done, Fail> {
     }
     // Windows: Dienst und Einrichtung (vor dem Anlegen der Datenordner, das erledigt der Dienst)
     #[cfg(windows)]
-    if WINDOWS_COMMANDS.contains(&cmd.as_str()) {
+    if PLATFORM_COMMANDS.contains(&cmd.as_str()) {
         Opts::parse(&args)?.only(&[])?;
         let done = match cmd.as_str() {
             "service" => winsvc::run_dispatcher(),
             "service-install" => winsvc::install(),
             "service-remove" => winsvc::remove(),
             _ => winsvc::stop(),
+        };
+        return done.map(|m| Done::Ok(Success::new(m))).map_err(error);
+    }
+    // macOS: Dienst, Einrichtung und Entfernen
+    #[cfg(target_os = "macos")]
+    if PLATFORM_COMMANDS.contains(&cmd.as_str()) {
+        let done = match cmd.as_str() {
+            "mac-service" => {
+                Opts::parse(&args)?.only(&[])?;
+                install_signal_handlers();
+                macsvc::run_service()
+            }
+            "mac-setup" => {
+                let opts = Opts::parse(&args)?;
+                opts.only(&["source"])?;
+                macsvc::setup(&opts.abs_path("source")?)
+            }
+            _ => {
+                Opts::parse(&args)?.only(&[])?;
+                macsvc::remove()
+            }
         };
         return done.map(|m| Done::Ok(Success::new(m))).map_err(error);
     }

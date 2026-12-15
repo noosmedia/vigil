@@ -7,11 +7,12 @@
 //! Helfer den Installer unbeaufsichtigt (`/S /R`) und endet. Der Installer hält den Dienst an,
 //! ersetzt die Dateien und startet Vigil danach für den angemeldeten Benutzer neu.
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use crate::cmd;
 use crate::fsutil;
 use crate::i18n::Text;
 use crate::paths;
+#[cfg_attr(target_os = "macos", allow(unused_imports))]
 use crate::sign::{self, KeyKind};
 use crate::tr;
 use std::fs::{File, OpenOptions};
@@ -21,7 +22,7 @@ use std::os::unix::fs::OpenOptionsExt;
 #[cfg(windows)]
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 /// GitHub-Repository des Quellcodes von Vigil (für den Link „Quellcode“).
@@ -41,7 +42,7 @@ const MAX_SIG_SIZE: u64 = 4096;
 pub const PACKAGE: &str = "vigil";
 
 /// Dateiname der .deb im Release, z. B. `Vigil_0.2.1_amd64.deb`.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn deb_asset_name(version: &str) -> String {
     format!("Vigil_{version}_amd64.deb")
 }
@@ -50,6 +51,13 @@ pub fn deb_asset_name(version: &str) -> String {
 #[cfg(windows)]
 pub fn deb_asset_name(version: &str) -> String {
     format!("Vigil_{version}_x64-setup.exe")
+}
+
+/// macOS: Der Update-Server liefert keine Mac-Pakete. Der Name kommt dort nie vor, die App
+/// meldet deshalb kein Update (neue Fassungen gibt es als .dmg auf GitHub).
+#[cfg(target_os = "macos")]
+pub fn deb_asset_name(version: &str) -> String {
+    format!("Vigil_{version}_macos-selbstupdate-nicht-verfuegbar")
 }
 
 /// Endung der Update-Datei im Update-Ordner.
@@ -158,7 +166,7 @@ pub fn stage_files(deb: &Path, sig: &Path) -> Result<Staged, Text> {
 /// Prüft eine übernommene .deb (Signatur, Paketname, höhere Version) und installiert sie.
 /// `expected_version` (aus dem Release) muss, wenn angegeben, zur .deb passen.
 /// Die übernommenen Dateien werden in jedem Fall entfernt.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn install_staged(staged: &Staged, expected_version: Option<&str>) -> Result<Text, Text> {
     let r = install_inner(staged, expected_version);
     staged.cleanup();
@@ -278,7 +286,19 @@ fn pe_version(p: &Path) -> Option<(String, String)> {
     Some((product, version))
 }
 
-#[cfg(unix)]
+/// macOS: Selbst-Updates gibt es noch nicht (der Update-Server liefert keine Mac-Pakete).
+/// Neue Fassungen stehen auf GitHub als .dmg bereit.
+#[cfg(target_os = "macos")]
+pub fn install_staged(staged: &Staged, _expected_version: Option<&str>) -> Result<Text, Text> {
+    staged.cleanup();
+    Err(tr!(
+        "Unter macOS wird Vigil noch nicht selbst aktualisiert. Die neue Fassung bitte als .dmg von GitHub laden: https://github.com/{}/releases/latest",
+        "Vigil does not update itself on macOS yet. Please download the new version as a .dmg from GitHub: https://github.com/{}/releases/latest",
+        UPDATE_REPO
+    ))
+}
+
+#[cfg(target_os = "linux")]
 fn install_inner(staged: &Staged, expected_version: Option<&str>) -> Result<Text, Text> {
     // Signatur über die Bytes der Kopie im Update-Ordner
     let sig = read_source(&staged.sig, MAX_SIG_SIZE)?;
@@ -360,15 +380,15 @@ fn install_inner(staged: &Staged, expected_version: Option<&str>) -> Result<Text
     Ok(tr!("Vigil {} wurde installiert.", "Vigil {} has been installed.", version))
 }
 
-/// Installierte Version: unter Windows die Version dieses Programms (App, Helfer und Dienst
-/// werden immer gemeinsam installiert).
-#[cfg(windows)]
+/// Installierte Version: unter Windows und macOS die Version dieses Programms (App, Helfer und
+/// Dienst werden immer gemeinsam installiert).
+#[cfg(any(windows, target_os = "macos"))]
 pub fn installed_version() -> Result<String, Text> {
     Ok(crate::VERSION.to_string())
 }
 
 /// Ist `a` höher als `b` (Vergleich der Zahlen X.Y.Z)?
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn version_greater(a: &str, b: &str) -> Result<bool, Text> {
     match (sign::parse_version(a), sign::parse_version(b)) {
         (Some(x), Some(y)) => Ok(x > y),
@@ -377,7 +397,7 @@ pub fn version_greater(a: &str, b: &str) -> Result<bool, Text> {
 }
 
 /// Installierte Version des Pakets (`dpkg-query -W -f '${Version}' vigil`).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn installed_version() -> Result<String, Text> {
     let out = cmd::run_named("dpkg-query", &["-W", "-f", "${Version}", PACKAGE], Duration::from_secs(60))?;
     let v = out.stdout.trim().to_string();
@@ -392,7 +412,7 @@ pub fn installed_version() -> Result<String, Text> {
 }
 
 /// Ist `a` höher als `b` (Debian-Versionsvergleich über `dpkg --compare-versions`)?
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn version_greater(a: &str, b: &str) -> Result<bool, Text> {
     let out = cmd::run_named("dpkg", &["--compare-versions", a, "gt", b], Duration::from_secs(30))?;
     match out.code {

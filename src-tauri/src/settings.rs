@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 // Fehlende Felder (ältere settings.json) bekommen die Standardwerte
@@ -31,7 +31,9 @@ pub fn lang() -> &'static str {
         "en" => "en",
         #[cfg(windows)]
         _ => crate::winapp::system_lang(),
-        #[cfg(unix)]
+        #[cfg(target_os = "macos")]
+        _ => crate::macapp::system_lang(),
+        #[cfg(target_os = "linux")]
         _ => {
             let env = std::env::var("LC_ALL")
                 .ok()
@@ -114,8 +116,14 @@ fn downloads_dir() -> String {
         .unwrap_or_default()
 }
 
+/// macOS: Download-Ordner heißt im Dateisystem immer `~/Downloads`
+#[cfg(target_os = "macos")]
+fn downloads_dir() -> String {
+    home().join("Downloads").to_string_lossy().into_owned()
+}
+
 // Download-Ordner laut xdg-user-dirs, sonst ~/Downloads (einmal ermittelt)
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn downloads_dir() -> String {
     static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
@@ -206,7 +214,7 @@ pub fn cache_dir() -> PathBuf {
 }
 
 /// Autostart-Datei des Benutzers, die den systemweiten Eintrag überschreibt
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn autostart_override() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("autostart/vigil.desktop")
 }

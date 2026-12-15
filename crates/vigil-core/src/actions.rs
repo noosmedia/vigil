@@ -209,8 +209,38 @@ pub fn run_fix(action: &str) -> Result<Text, Text> {
         .map_err(|e| tr!("{} ist fehlgeschlagen: {}", "{} failed: {}", action, e))
 }
 
+/// `fix --action firewall-enable|services-enable` unter macOS: Firewall einschalten bzw. den
+/// Vigil-Dienst (und damit clamd) neu starten.
+#[cfg(target_os = "macos")]
+pub fn run_fix(action: &str) -> Result<Text, Text> {
+    use crate::cmd;
+    use std::path::Path;
+    use std::time::Duration;
+    let target = format!("system/{}", crate::mac::service::SERVICE_LABEL);
+    let (prog, args, ok): (&str, Vec<&str>, Text) = match action {
+        "firewall-enable" => (
+            "/usr/libexec/ApplicationFirewall/socketfilterfw",
+            vec!["--setglobalstate", "on"],
+            tr!("Die Firewall ist eingeschaltet.", "The firewall is turned on."),
+        ),
+        "services-enable" => (
+            "/bin/launchctl",
+            vec!["kickstart", "-k", &target],
+            tr!("Der Vigil-Dienst wurde neu gestartet.", "The Vigil service has been restarted."),
+        ),
+        other => return Err(tr!("Unbekannte Maßnahme: {}", "Unknown action: {}", other)),
+    };
+    let out = cmd::run(Path::new(prog), &args, Duration::from_secs(120))?;
+    if out.success() {
+        Ok(ok)
+    } else {
+        let a = args.join(" ");
+        Err(tr!("{} {} ist fehlgeschlagen: {}", "{} {} failed: {}", prog, a, out.error_text()))
+    }
+}
+
 /// `fix --action firewall-enable|services-enable|rkhunter-baseline`
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn run_fix(action: &str) -> Result<Text, Text> {
     use crate::cmd;
     use std::time::Duration;

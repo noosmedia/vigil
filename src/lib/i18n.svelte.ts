@@ -11,6 +11,9 @@ const dicts: Record<Locale, Dict> = { de: flatten(de), en: flatten(en) }
 
 /** Läuft Vigil unter Windows? Dann gelten die Texte unter `win.*` vor den allgemeinen. */
 export const isWindows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+/** Läuft Vigil unter macOS? Dann gelten die Texte unter `mac.*` vor den allgemeinen. */
+export const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Macintosh')
+const osPrefix = isWindows ? 'win' : isMac ? 'mac' : null
 
 // Verschachtelte Wörterbücher in "a.b.c"-Schlüssel umwandeln
 function flatten(obj: object, prefix = '', out: Dict = {}): Dict {
@@ -38,7 +41,7 @@ export function setLanguage(pref: string | undefined) {
 /** Text zum Schlüssel, mit Platzhaltern {name} */
 export function t(key: string, vars?: Record<string, string | number>): string {
   const d = dicts[i18n.locale]
-  const text = (isWindows ? d[`win.${key}`] ?? dicts.de[`win.${key}`] : undefined) ?? d[key] ?? dicts.de[key] ?? key
+  const text = (osPrefix ? d[`${osPrefix}.${key}`] ?? dicts.de[`${osPrefix}.${key}`] : undefined) ?? d[key] ?? dicts.de[key] ?? key
   if (!vars) return text
   return text.replace(/\{(\w+)\}/g, (_, name) => (vars[name] !== undefined ? String(vars[name]) : `{${name}}`))
 }

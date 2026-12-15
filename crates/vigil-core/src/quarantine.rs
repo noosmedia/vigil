@@ -138,7 +138,7 @@ pub fn quarantine_path(
         #[cfg(unix)]
         gid: rc.stat.st_gid,
         #[cfg(unix)]
-        mode: rc.stat.st_mode & 0o7777,
+        mode: (rc.stat.st_mode as u32) & 0o7777,
         // Unter Windows erbt die Datei beim Wiederherstellen die Rechte des Zielordners
         #[cfg(windows)]
         uid: 0,

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "npm run build"
+  },
+  "bundle": {
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "shortDescription": "Virenschutz für macOS",
+    "longDescription": "Vigil prüft den Mac mit ClamAV nach Zeitplan, überwacht Downloads, verwaltet die Quarantäne und prüft Softwareupdates, Firewall, FileVault, Gatekeeper und Systemintegritätsschutz.",
+    "publisher": "noosmedia",
+    "copyright": "noosmedia, GPL-3.0-or-later",
+    "resources": {
+      "../target/mac-bundle/vigil-helper": "vigil-helper",
+      "../target/mac-bundle/clamav/bin/*": "clamav/bin/",
+      "../target/mac-bundle/clamav/sbin/*": "clamav/sbin/",
+      "../target/mac-bundle/clamav/lib/*": "clamav/lib/",
+      "../target/mac-bundle/clamav/certs/*": "clamav/certs/",
+      "../target/mac-bundle/clamav/COPYING.txt": "clamav/COPYING.txt"
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ]
+  }
+}

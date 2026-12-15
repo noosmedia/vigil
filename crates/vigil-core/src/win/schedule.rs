@@ -141,7 +141,7 @@ pub fn take_due(cfg: &Config) -> Vec<Task> {
 /// Abstand der Virendaten neu geschrieben. Liefert Hinweise zu Teilfehlern.
 pub fn apply(cfg: &Config) -> Result<Vec<Text>, Text> {
     let mut notes = Vec::new();
-    if let Err(e) = crate::win::clamav::write_configs(cfg.signature_interval_hours) {
+    if let Err(e) = crate::bundled_clamav::write_configs(cfg.signature_interval_hours) {
         notes.push(e);
     }
     Ok(notes)

@@ -34,6 +34,8 @@ export default {
     loadError: 'Data not readable: {e}',
     loading: 'Reading status.',
     setup: 'The scanning service is not installed yet. One command in a terminal is enough.',
+    setupNow: 'Set up now',
+    setupFailed: 'Setup failed',
     counting: '{kind}: {n} files found, starting shortly.',
     scanning: '{kind} is running.',
     scanningScheduled: '{kind} is running on schedule.',
@@ -361,6 +363,7 @@ export default {
     },
   },
   pro: {
+    notOnMac: 'Vigil Pro is not available for macOS yet. Vigil’s virus protection is fully usable on the Mac.',
     title: 'Vigil Pro',
     teaser: 'More convenience and depth for your computer. Protection itself always stays free.',
     features: {
@@ -449,6 +452,30 @@ export default {
   },
   days: { mon: 'Mo', tue: 'Tu', wed: 'We', thu: 'Th', fri: 'Fr', sat: 'Sa', sun: 'Su' },
   // Different texts on Windows (same keys as above, take precedence)
+  mac: {
+    overview: {
+      setup: 'Vigil is not set up on this Mac yet. One click is enough; macOS asks for your administrator password.',
+      band: { hardeningNone: 'Updates, firewall and FileVault' },
+      actions: { afterSetup: 'After setup, the protection status appears here. Downloading the first virus data takes a few minutes.' },
+    },
+    problems: { freshclam: 'The Vigil service is not running, new virus data is not downloaded' },
+    system: {
+      sub: 'Besides viruses, missing updates, disabled protection and open services put the Mac at risk. The system check looks at all of it.',
+      lynisNote: '',
+      fixTexts: {
+        'firewall-enable': 'The macOS firewall is turned on. Outgoing connections such as browser, mail and updates keep working.',
+        'services-enable': 'Restarts the Vigil service and with it the scanning service clamd. The scanning service uses about 1 GB of memory.',
+      },
+      managerFailed: 'Could not open System Settings',
+    },
+    settings: {
+      sub: 'Appearance, language and watcher apply immediately. Schedule and scan scope apply to the whole Mac; macOS asks for your administrator password when saving.',
+      plans: { systemcheck: { hint: 'Software updates, firewall, FileVault, Gatekeeper' } },
+      mountsHint: 'During the full scan, also scan external drives, memory cards, network drives and mounted disk images.',
+      noExcluded: 'None. System volumes, swap and Vigil’s own data are always excluded.',
+      about: { engine: 'Detection by ClamAV, system check with built-in macOS tools.' },
+    },
+  },
   win: {
     overview: {
       setup: 'The Vigil service is not set up. Please reinstall Vigil.',

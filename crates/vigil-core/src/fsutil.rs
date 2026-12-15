@@ -12,6 +12,12 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// O_NOATIME (nur Linux): Zugriffszeit beim Lesen nicht ändern. Unter macOS gibt es das nicht (0).
+#[cfg(target_os = "linux")]
+pub const O_NOATIME: i32 = libc::O_NOATIME;
+#[cfg(all(unix, not(target_os = "linux")))]
+pub const O_NOATIME: i32 = 0;
+
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Schreibt eine Datei atomar: temporäre Datei im selben Ordner, fsync, rename, fsync des Ordners.

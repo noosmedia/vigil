@@ -14,6 +14,7 @@ use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 #[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -359,6 +360,7 @@ pub fn command(mode: Mode, lang: Lang, args: &[String]) -> Command {
         .env("VIGIL_DATA_DIR", paths::data_dir())
         .stdin(Stdio::null());
     // SAFETY: prctl ist im Kindprozess vor exec erlaubt (async-signal-sicher)
+    #[cfg(target_os = "linux")]
     unsafe {
         c.pre_exec(|| {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);

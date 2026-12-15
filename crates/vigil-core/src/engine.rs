@@ -11,16 +11,16 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 /// Standardpfad von clamscan.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const DEFAULT_CLAMSCAN: &str = "/usr/bin/clamscan";
 
 /// Pfad von clamscan. Im Testbetrieb überschreibt `VIGIL_CLAMSCAN`.
 pub fn clamscan_path() -> PathBuf {
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     let default = || PathBuf::from(DEFAULT_CLAMSCAN);
-    // Windows: clamscan.exe aus dem mitgelieferten ClamAV im Installationsordner
-    #[cfg(windows)]
-    let default = crate::win::clamav::clamscan_exe;
+    // Windows und macOS: clamscan aus dem mitgelieferten ClamAV
+    #[cfg(any(windows, target_os = "macos"))]
+    let default = crate::bundled_clamav::clamscan_exe;
     paths::dev_override("VIGIL_CLAMSCAN").unwrap_or_else(default)
 }
 
@@ -73,8 +73,9 @@ fn scan_with_clamscan_stdin(bin: &PathBuf, file: &File) -> Result<Verdict, Text>
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(crate::win::CREATE_NO_WINDOW);
-        crate::win::clamav::clamscan_args(&mut command);
     }
+    #[cfg(any(windows, target_os = "macos"))]
+    crate::bundled_clamav::clamscan_args(&mut command);
     let mut child = command
         .args(["--no-summary", "--stdout", "-"])
         .stdin(Stdio::from(dup))

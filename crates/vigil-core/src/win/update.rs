@@ -9,7 +9,7 @@ use crate::state::{new_job, StateWriter};
 use crate::sysinfo;
 use crate::tr;
 use crate::types::{Job, JobKind, Phase, Trigger};
-use crate::win::clamav;
+use crate::bundled_clamav as clamav;
 use std::time::Duration;
 
 /// Wartezeit auf freshclam.

@@ -13,9 +13,9 @@
   import { ask } from '../components/Confirm.svelte'
   import { app } from '../lib/store.svelte'
   import { bytes, clock, dateTime, duration, kindLabel, nextRun, relative } from '../lib/format'
-  import { i18n, loc, t, tn } from '../lib/i18n.svelte'
+  import { i18n, isMac, loc, t, tn } from '../lib/i18n.svelte'
   import { toasts } from '../lib/toast.svelte'
-  import { isHint, type Segment } from '../lib/types'
+  import { isHint, type HelperResult, type Segment } from '../lib/types'
 
   const status = $derived(app.status)
   const tone = $derived(status === 'threat' ? 'threat' : status === 'warn' || status === 'paused' ? 'warn' : status === 'setup' || status === 'loading' ? 'neutral' : 'safe')
@@ -124,6 +124,21 @@
     if (await ask(t('overview.cancelTitle'), t('overview.cancelText'), t('overview.cancelConfirm'), true)) app.startJob('cancel')
   }
 
+  // macOS: Helfer, ClamAV und Dienst aus der App heraus einrichten (macOS fragt nach dem Passwort)
+  let settingUp = $state(false)
+  async function macSetup() {
+    settingUp = true
+    try {
+      const r = await invoke<HelperResult>('mac_setup')
+      if (r.ok) toasts.show('success', r.message)
+      else if (r.message) toasts.show('error', t('overview.setupFailed'), r.message)
+    } catch (e) {
+      toasts.show('error', t('overview.setupFailed'), String(e))
+    } finally {
+      settingUp = false
+    }
+  }
+
   async function copySetup() {
     if (!snap?.setupCommand) return
     await navigator.clipboard.writeText(snap.setupCommand)
@@ -179,6 +194,12 @@
         <ul class="problems" in:fade>
           {#each app.problems.slice(1, 4) as p}<li>{p}</li>{/each}
         </ul>
+      {/if}
+
+      {#if status === 'setup' && isMac}
+        <div class="setup" in:fly={{ y: 10, duration: 400, delay: 300 }}>
+          <button class="btn primary" class:busy={settingUp} disabled={settingUp} onclick={macSetup}><Icon name="shield" size={16} />{t('overview.setupNow')}</button>
+        </div>
       {/if}
 
       {#if status === 'setup' && snap?.setupCommand}

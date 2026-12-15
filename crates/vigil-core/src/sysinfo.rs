@@ -3,13 +3,13 @@
 use crate::clamd;
 use crate::cmd;
 use crate::engine;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use crate::paths;
 use crate::i18n::Text;
 use crate::tr;
 use crate::types::{CheckStatus, SignatureInfo};
 use chrono::{DateTime, FixedOffset, Local};
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::fs;
 use std::fs::File;
 use std::io::Read;
@@ -18,14 +18,15 @@ use std::time::Duration;
 
 /// Ordner der Signaturen: `DatabaseDirectory` aus /etc/clamav/freshclam.conf, sonst
 /// /var/lib/clamav. Im Testbetrieb überschreibt `VIGIL_CLAMAV_DB`. Unter Windows der Ordner
-/// des mitgelieferten ClamAV (`C:\ProgramData\Vigil\clamav\db`).
-#[cfg(windows)]
+/// des mitgelieferten ClamAV (`C:\ProgramData\Vigil\clamav\db`), unter macOS
+/// `/Library/Application Support/Vigil/clamav/db`.
+#[cfg(any(windows, target_os = "macos"))]
 pub fn database_dir() -> PathBuf {
-    crate::win::clamav::database_dir()
+    crate::bundled_clamav::database_dir()
 }
 
 /// Ordner der Signaturen (Linux).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn database_dir() -> PathBuf {
     if let Some(p) = paths::dev_override("VIGIL_CLAMAV_DB") {
         return p;
@@ -83,12 +84,12 @@ pub fn signature_info() -> Option<SignatureInfo> {
 
 /// Stunden seit der letzten Suche nach neuen Virendaten. Linux: Änderungszeit des
 /// Datenbankordners (freshclam legt bei jeder Suche dort Dateien an oder ändert sie).
-/// Windows: letzter Eintrag im Protokoll von freshclam.
+/// Windows und macOS: letzter Eintrag im Protokoll von freshclam.
 pub fn hours_since_check() -> Option<f64> {
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     let checked: DateTime<Local> = fs::metadata(database_dir()).and_then(|m| m.modified()).ok()?.into();
-    #[cfg(windows)]
-    let checked = DateTime::parse_from_rfc3339(&crate::win::clamav::last_check()?).ok()?.with_timezone(&Local);
+    #[cfg(any(windows, target_os = "macos"))]
+    let checked = DateTime::parse_from_rfc3339(&crate::bundled_clamav::last_check()?).ok()?.with_timezone(&Local);
     Some(Local::now().signed_duration_since(checked).num_minutes().max(0) as f64 / 60.0)
 }
 

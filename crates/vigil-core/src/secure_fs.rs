@@ -84,20 +84,14 @@ pub fn open_dir_secure(path: &Path) -> Result<OwnedFd, Text> {
             cur = openat_raw(cur.as_raw_fd(), &name, dir_flags, 0).map_err(err)?;
             continue;
         }
-        // Erst nur den Eintrag selbst öffnen (O_PATH), dann Art prüfen
-        let entry = openat_raw(cur.as_raw_fd(), &name, libc::O_PATH | libc::O_NOFOLLOW, 0).map_err(err)?;
-        let st = fstat_fd(entry.as_raw_fd()).map_err(err)?;
-        match st.st_mode & libc::S_IFMT {
-            libc::S_IFDIR => {
-                let dot = CString::new(".").unwrap();
-                cur = openat_raw(entry.as_raw_fd(), &dot, dir_flags, 0).map_err(err)?;
-            }
-            libc::S_IFLNK => {
+        match open_entry(&cur, &name).map_err(err)? {
+            Entry::Dir(d) => cur = d,
+            Entry::Link { uid, target } => {
                 links += 1;
                 if links > 40 {
                     return Err(tr!("Zu viele symbolische Verknüpfungen in {}.", "Too many symbolic links in {}.", path.display()));
                 }
-                if st.st_uid != 0 && st.st_uid != euid {
+                if uid != 0 && uid != euid {
                     return Err(tr!(
                         "Der Pfad {} enthält eine symbolische Verknüpfung eines anderen Benutzers ({}). Aus Sicherheitsgründen wird abgebrochen.",
                         "The path {} contains a symbolic link owned by another user ({}). Stopping for security reasons.",
@@ -105,13 +99,66 @@ pub fn open_dir_secure(path: &Path) -> Result<OwnedFd, Text> {
                         comp.to_string_lossy()
                     ));
                 }
-                let target = readlink_fd(&entry).map_err(err)?;
                 push_components(&mut queue, Path::new(&target), true);
             }
-            _ => return Err(tr!("{} ist kein Ordner.", "{} is not a folder.", path.display())),
+            Entry::Other => return Err(tr!("{} ist kein Ordner.", "{} is not a folder.", path.display())),
         }
     }
     Ok(cur)
+}
+
+/// Ein Pfadteil beim sicheren Öffnen: Ordner (geöffnet), Verknüpfung (Besitzer, Ziel) oder anderes.
+enum Entry {
+    Dir(OwnedFd),
+    Link { uid: libc::uid_t, target: OsString },
+    Other,
+}
+
+/// Linux: Eintrag erst nur selbst öffnen (O_PATH), dann Art prüfen. Kein Wettlauf möglich.
+#[cfg(target_os = "linux")]
+fn open_entry(cur: &OwnedFd, name: &CString) -> std::io::Result<Entry> {
+    let entry = openat_raw(cur.as_raw_fd(), name, libc::O_PATH | libc::O_NOFOLLOW, 0)?;
+    let st = fstat_fd(entry.as_raw_fd())?;
+    Ok(match st.st_mode & libc::S_IFMT {
+        libc::S_IFDIR => {
+            let dot = CString::new(".").unwrap();
+            Entry::Dir(openat_raw(entry.as_raw_fd(), &dot, libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)?)
+        }
+        libc::S_IFLNK => Entry::Link { uid: st.st_uid, target: readlink_fd(&entry)? },
+        _ => Entry::Other,
+    })
+}
+
+/// macOS (kein O_PATH): Art mit fstatat ohne Verfolgen ermitteln, Ordner mit O_NOFOLLOW öffnen
+/// und Gerät und Inode vergleichen, damit ein zwischendurch ausgetauschter Eintrag auffällt.
+#[cfg(target_os = "macos")]
+fn open_entry(cur: &OwnedFd, name: &CString) -> std::io::Result<Entry> {
+    // SAFETY: stat wird vollständig von fstatat beschrieben
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { libc::fstatat(cur.as_raw_fd(), name.as_ptr(), &mut st, libc::AT_SYMLINK_NOFOLLOW) } != 0 {
+        return Err(last_err());
+    }
+    Ok(match st.st_mode & libc::S_IFMT {
+        libc::S_IFDIR => {
+            let d = openat_raw(cur.as_raw_fd(), name, libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)?;
+            let now = fstat_fd(d.as_raw_fd())?;
+            if now.st_dev != st.st_dev || now.st_ino != st.st_ino {
+                return Err(std::io::Error::from_raw_os_error(libc::EAGAIN));
+            }
+            Entry::Dir(d)
+        }
+        libc::S_IFLNK => {
+            let mut buf = vec![0u8; libc::PATH_MAX as usize];
+            // SAFETY: Puffer ausreichend groß, Länge wird geprüft
+            let n = unsafe { libc::readlinkat(cur.as_raw_fd(), name.as_ptr(), buf.as_mut_ptr() as *mut libc::c_char, buf.len()) };
+            if n < 0 {
+                return Err(last_err());
+            }
+            buf.truncate(n as usize);
+            Entry::Link { uid: st.st_uid, target: OsStr::from_bytes(&buf).to_os_string() }
+        }
+        _ => Entry::Other,
+    })
 }
 
 /// Zerlegt einen Pfad in Bestandteile. Absolute Pfade beginnen mit "/".
@@ -134,6 +181,7 @@ fn push_components(queue: &mut VecDeque<OsString>, p: &Path, front: bool) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn readlink_fd(fd: &OwnedFd) -> std::io::Result<OsString> {
     let mut buf = vec![0u8; libc::PATH_MAX as usize];
     let empty = CString::new("").unwrap();
@@ -161,7 +209,7 @@ pub fn split_secure(path: &Path) -> Result<(OwnedFd, OsString), Text> {
 pub fn open_file_in(dir: &OwnedFd, name: &OsStr) -> Result<(File, libc::stat), Text> {
     let c = cstr(name)?;
     let base = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK;
-    let fd = match openat_raw(dir.as_raw_fd(), &c, base | libc::O_NOATIME, 0) {
+    let fd = match openat_raw(dir.as_raw_fd(), &c, base | crate::fsutil::O_NOATIME, 0) {
         Err(e) if e.raw_os_error() == Some(libc::EPERM) => openat_raw(dir.as_raw_fd(), &c, base, 0),
         r => r,
     };
@@ -243,7 +291,10 @@ pub fn rename_noreplace(dir: &OwnedFd, from: &OsStr, to: &OsStr) -> std::io::Res
     let t = CString::new(to.as_bytes()).map_err(|_| std::io::Error::from_raw_os_error(libc::EINVAL))?;
     let fd = dir.as_raw_fd();
     // SAFETY: gültige Deskriptoren und Zeichenketten
+    #[cfg(target_os = "linux")]
     let r = unsafe { libc::renameat2(fd, f.as_ptr(), fd, t.as_ptr(), libc::RENAME_NOREPLACE) };
+    #[cfg(target_os = "macos")]
+    let r = unsafe { libc::renameatx_np(fd, f.as_ptr(), fd, t.as_ptr(), libc::RENAME_EXCL) };
     if r == 0 {
         return Ok(());
     }

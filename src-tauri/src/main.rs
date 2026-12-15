@@ -5,6 +5,8 @@
 mod commands;
 mod crypto;
 mod license;
+#[cfg(target_os = "macos")]
+mod macapp;
 mod settings;
 mod tray;
 mod update;
@@ -12,7 +14,7 @@ mod watcher;
 #[cfg(windows)]
 mod winapp;
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -32,7 +34,7 @@ pub struct AppState {
 }
 
 /// Desktop-Benachrichtigung über notify-send, sofern eingeschaltet
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn notify(_app: &AppHandle, title: &str, body: &str, critical: bool) {
     if !settings::load().notifications {
         return;
@@ -42,8 +44,8 @@ pub fn notify(_app: &AppHandle, title: &str, body: &str, critical: bool) {
         .spawn();
 }
 
-/// Windows: Benachrichtigung im Infobereich (Toast), sofern eingeschaltet
-#[cfg(windows)]
+/// Windows und macOS: Benachrichtigung des Systems, sofern eingeschaltet
+#[cfg(any(windows, target_os = "macos"))]
 pub fn notify(app: &AppHandle, title: &str, body: &str, _critical: bool) {
     use tauri_plugin_notification::NotificationExt;
     if !settings::load().notifications {
@@ -98,7 +100,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init());
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
     builder
         .manage(AppState {
@@ -121,6 +123,9 @@ fn main() {
             commands::pick_folders,
             commands::open_update_manager,
             commands::open_windows_security,
+            commands::open_privacy_settings,
+            commands::open_security_settings,
+            commands::mac_setup,
             commands::get_autostart,
             commands::set_autostart,
             commands::check_update,
@@ -148,6 +153,8 @@ fn main() {
             // Windows: beim ersten Start Autostart einschalten (danach gilt die Wahl des Benutzers)
             #[cfg(windows)]
             winapp::init_autostart();
+            #[cfg(target_os = "macos")]
+            macapp::init_autostart();
 
             // Fenster schließen versteckt es nur, Vigil wacht im Tray weiter
             if let Some(w) = app.get_webview_window("main") {
@@ -185,6 +192,11 @@ fn main() {
             // Pro-Agent beim Beenden sauber stoppen
             if let tauri::RunEvent::Exit = ev {
                 license::stop_agent(app);
+            }
+            // macOS: Klick auf das Symbol im Dock holt das versteckte Fenster zurück
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = ev {
+                show_main(app);
             }
         });
 }

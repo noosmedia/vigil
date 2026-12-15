@@ -27,12 +27,24 @@ use std::time::Duration;
 pub const MAX_SCAN_SIZE: u64 = 25 * 1024 * 1024;
 
 /// Standardsocket, falls clamd.conf fehlt oder keinen LocalSocket nennt.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const DEFAULT_SOCKET: &str = "/var/run/clamav/clamd.ctl";
+/// macOS: Socket des mitgelieferten clamd.
+#[cfg(target_os = "macos")]
+pub const DEFAULT_SOCKET: &str = crate::mac::clamav::CLAMD_SOCKET;
 
 /// Konfiguration von clamd.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const CLAMD_CONF: &str = "/etc/clamav/clamd.conf";
+
+/// Pfad der clamd.conf (Linux: Paketverwaltung, macOS: von Vigil geschrieben).
+#[cfg(unix)]
+fn clamd_conf_path() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    return PathBuf::from(CLAMD_CONF);
+    #[cfg(target_os = "macos")]
+    return crate::mac::clamav::clamd_conf();
+}
 
 const CHUNK: usize = 64 * 1024;
 
@@ -60,13 +72,14 @@ pub fn skip_reason_en(de: &str) -> String {
 }
 
 /// Pfad des clamd-Sockets: `LocalSocket` aus /etc/clamav/clamd.conf, sonst
-/// `/var/run/clamav/clamd.ctl`. Im Testbetrieb überschreibt `VIGIL_CLAMD_SOCKET`.
+/// `/var/run/clamav/clamd.ctl` (macOS: aus der clamd.conf von Vigil, sonst
+/// `/var/run/vigil-clamd.sock`). Im Testbetrieb überschreibt `VIGIL_CLAMD_SOCKET`.
 #[cfg(unix)]
 pub fn clamd_socket() -> PathBuf {
     if let Some(p) = paths::dev_override("VIGIL_CLAMD_SOCKET") {
         return p;
     }
-    fs::read_to_string(CLAMD_CONF)
+    fs::read_to_string(clamd_conf_path())
         .ok()
         .and_then(|t| parse_local_socket(&t))
         .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCKET))
@@ -380,7 +393,7 @@ pub(crate) fn open_for_scan(path: &Path) -> std::io::Result<File> {
 #[cfg(unix)]
 pub(crate) fn open_for_scan(path: &Path) -> std::io::Result<File> {
     let base = libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
-    match OpenOptions::new().read(true).custom_flags(base | libc::O_NOATIME).open(path) {
+    match OpenOptions::new().read(true).custom_flags(base | crate::fsutil::O_NOATIME).open(path) {
         Err(e) if e.raw_os_error() == Some(libc::EPERM) => {
             OpenOptions::new().read(true).custom_flags(base).open(path)
         }

@@ -5,21 +5,21 @@ use crate::AppState;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::io::Read;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::path::PathBuf;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use vigil_core::paths;
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 const POLICY: &str = "/usr/share/polkit-1/actions/de.vigil.policy";
 
 #[derive(Serialize, Clone)]
@@ -90,7 +90,7 @@ pub struct HelperResult {
 }
 
 // Ordner mit den Helferprogrammen: im Testbetrieb frei wählbar, sonst /usr/lib/vigil
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn helper_dir() -> PathBuf {
     if paths::is_dev() {
         if let Some(d) = std::env::var_os("VIGIL_HELPER_DIR") {
@@ -100,7 +100,7 @@ fn helper_dir() -> PathBuf {
     PathBuf::from(paths::LIB_DIR)
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn helper_bin(manage: bool) -> PathBuf {
     helper_dir().join(if manage { "vigil-helper" } else { "vigil-scan" })
 }
@@ -110,7 +110,7 @@ pub fn is_installed() -> bool {
     installed()
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn installed() -> bool {
     helper_bin(true).exists() && helper_bin(false).exists() && (paths::is_dev() || Path::new(POLICY).exists())
 }
@@ -119,6 +119,12 @@ fn installed() -> bool {
 #[cfg(windows)]
 fn installed() -> bool {
     crate::winapp::helper_exe().exists() && (paths::is_dev() || crate::winapp::service_installed())
+}
+
+/// macOS: Helfer und LaunchDaemon eingerichtet (über „Jetzt einrichten“ in der App).
+#[cfg(target_os = "macos")]
+fn installed() -> bool {
+    crate::macapp::helper_exe().exists() && (paths::is_dev() || crate::macapp::service_installed())
 }
 
 /// Ausgabe eines Helfer-Aufrufs. `code` ist `None`, wenn der Helfer durch ein Signal endete
@@ -138,7 +144,7 @@ impl HelperOutput {
 /// Helfer aufrufen und auf das Ende warten: unter Linux über pkexec (vigil-helper mit,
 /// vigil-scan ohne Passwort), unter Windows über die UAC-Abfrage bzw. den Vigil-Dienst.
 fn exec_helper(manage: bool, args: &[String]) -> Result<HelperOutput, String> {
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
         let out = helper_command(manage, args).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
         Ok(HelperOutput {
@@ -154,10 +160,21 @@ fn exec_helper(manage: bool, args: &[String]) -> Result<HelperOutput, String> {
         // Abgebrochene Abfrage wie unter Linux (pkexec Code 126)
         Ok(HelperOutput { code: Some(out.code.unwrap_or(126)), stdout: out.stdout, stderr: out.stderr })
     }
+    // macOS: Prüfbefehle über den Vigil-Dienst, alles andere mit Passwortabfrage
+    #[cfg(target_os = "macos")]
+    {
+        let lang = crate::settings::lang();
+        let out = if manage {
+            crate::macapp::call_admin(&crate::macapp::helper_exe(), lang, args)?
+        } else {
+            crate::macapp::call_service(lang, args)?
+        };
+        Ok(HelperOutput { code: Some(out.code.unwrap_or(126)), stdout: out.stdout, stderr: out.stderr })
+    }
 }
 
 // Aufruf des Helfers: im Testbetrieb direkt, sonst über pkexec mit Rechteprüfung durch polkit
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn helper_command(manage: bool, args: &[String]) -> Command {
     let bin = helper_bin(manage);
     let mut cmd = if paths::is_dev() {
@@ -237,20 +254,20 @@ fn read_json(p: &Path) -> Option<Value> {
     std::fs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
-// Windows: Signaturstand direkt aus den Virendaten (kein Konsolenaufruf von clamscan)
-#[cfg(windows)]
+// Windows und macOS: Signaturstand direkt aus den Virendaten (kein Aufruf von clamscan)
+#[cfg(any(windows, target_os = "macos"))]
 fn read_signatures() -> Option<Signatures> {
     let s = vigil_core::sysinfo::signature_info()?;
     Some(Signatures {
         version: s.version,
         date: Some(s.date),
         engine: s.engine.unwrap_or_default(),
-        checked_at: vigil_core::win::clamav::last_check(),
+        checked_at: vigil_core::bundled_clamav::last_check(),
     })
 }
 
 // Signaturstand aus "clamscan --version", z. B. "ClamAV 1.5.4/27800/Thu Oct 23 08:20:00 2026"
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn read_signatures() -> Option<Signatures> {
     let bin = if paths::is_dev() { std::env::var("VIGIL_CLAMSCAN").unwrap_or_else(|_| "clamscan".into()) } else { "clamscan".into() };
     let out = Command::new(bin).arg("--version").output().ok()?;
@@ -270,7 +287,7 @@ fn read_signatures() -> Option<Signatures> {
 
 // freshclam legt bei jeder Suche nach Updates Dateien im Datenbankordner an oder ändert sie;
 // die Änderungszeit des Ordners zeigt deshalb, wann zuletzt nachgesehen wurde
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn signatures_checked_at() -> Option<String> {
     let dir = std::fs::read_to_string("/etc/clamav/freshclam.conf")
         .ok()
@@ -297,7 +314,17 @@ fn read_services() -> Services {
     Services { clamd: ping, freshclam: crate::winapp::service_running() }
 }
 
-#[cfg(unix)]
+/// macOS: clamd antwortet; „freshclam“ steht für den Vigil-Dienst, der die Virendaten lädt.
+#[cfg(target_os = "macos")]
+fn read_services() -> Services {
+    let ping = vigil_core::clamd::ping(&vigil_core::clamd::clamd_socket());
+    if paths::is_dev() {
+        return Services { clamd: ping, freshclam: true };
+    }
+    Services { clamd: ping, freshclam: crate::macapp::service_running() }
+}
+
+#[cfg(target_os = "linux")]
 fn read_services() -> Services {
     let socket = vigil_core::clamd::clamd_socket();
     let ping = vigil_core::clamd::ping(&socket);
@@ -341,14 +368,14 @@ fn build_live(state: &AppState) -> Live {
     }
 }
 
-// Windows: Einrichtung erledigt der Installer, es gibt keinen Befehl
-#[cfg(windows)]
+// Windows: Einrichtung erledigt der Installer; macOS: Knopf „Jetzt einrichten“. Kein Befehl.
+#[cfg(any(windows, target_os = "macos"))]
 fn setup_command() -> Option<String> {
     None
 }
 
 // Installationsbefehl für das zuletzt gebaute Paket
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn setup_command() -> Option<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/release/bundle/deb");
     let newest = std::fs::read_dir(&dir)
@@ -532,8 +559,8 @@ pub fn spawn_job(app: &AppHandle, kind: &str, paths_in: &[String]) -> Result<(),
             "Vigil is not installed yet. Run the command shown on the overview in a terminal.",
         ));
     }
-    // Windows: Auftrag läuft im Vigil-Dienst weiter, auch wenn die App geschlossen wird
-    #[cfg(windows)]
+    // Windows und macOS: Auftrag läuft im Vigil-Dienst weiter, auch wenn die App geschlossen wird
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let app = app.clone();
         std::thread::spawn(move || {
@@ -551,7 +578,7 @@ pub fn spawn_job(app: &AppHandle, kind: &str, paths_in: &[String]) -> Result<(),
         Ok(())
     }
     // Eigene Prozessgruppe, damit der Auftrag auch nach dem Schließen der App weiterläuft
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
     let mut child = helper_command(false, &args)
         .stdin(Stdio::null())
@@ -668,7 +695,55 @@ pub async fn open_windows_security() -> Result<(), String> {
     return Err(crate::settings::tr("Nur unter Windows verfügbar.", "Only available on Windows."));
 }
 
-#[cfg(unix)]
+/// macOS: Softwareupdate in den Systemeinstellungen öffnen
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn open_update_manager() -> Result<(), String> {
+    crate::macapp::open("x-apple.systempreferences:com.apple.preferences.softwareupdate")
+}
+
+/// macOS: Datenschutz & Sicherheit → Festplattenvollzugriff öffnen
+#[tauri::command]
+pub async fn open_privacy_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return crate::macapp::open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+    #[cfg(not(target_os = "macos"))]
+    return Err(crate::settings::tr("Nur unter macOS verfügbar.", "Only available on macOS."));
+}
+
+/// macOS: Datenschutz & Sicherheit öffnen (FileVault)
+#[tauri::command]
+pub async fn open_security_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return crate::macapp::open("x-apple.systempreferences:com.apple.preference.security");
+    #[cfg(not(target_os = "macos"))]
+    return Err(crate::settings::tr("Nur unter macOS verfügbar.", "Only available on macOS."));
+}
+
+/// macOS: Vigil einrichten (Helfer, ClamAV und Dienst aus dem App-Bundle, mit Passwortabfrage)
+#[tauri::command]
+pub async fn mac_setup(app: AppHandle) -> Result<HelperResult, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let res = app.path().resource_dir().map_err(|e| e.to_string())?;
+        let lang = crate::settings::lang();
+        let out = tauri::async_runtime::spawn_blocking(move || crate::macapp::setup(&res, lang))
+            .await
+            .map_err(|e| e.to_string())??;
+        let r = helper_result(HelperOutput { code: Some(out.code.unwrap_or(126)), stdout: out.stdout, stderr: out.stderr });
+        if r.ok {
+            let _ = app.emit("setup-done", ());
+        }
+        Ok(r)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        Err(crate::settings::tr("Nur unter macOS verfügbar.", "Only available on macOS."))
+    }
+}
+
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub async fn open_update_manager() -> Result<(), String> {
     // Mint, dann Ubuntu, dann GNOME Software
@@ -693,8 +768,21 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
     crate::winapp::set_autostart(enabled)
 }
 
+/// macOS: Autostart über einen LaunchAgent des Benutzers
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn get_autostart() -> Result<bool, String> {
+    Ok(crate::macapp::autostart_enabled())
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn set_autostart(enabled: bool) -> Result<(), String> {
+    crate::macapp::set_autostart(enabled)
+}
+
 /// Autostart bei der Anmeldung: an, solange keine abschaltende Benutzerdatei existiert
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub async fn get_autostart() -> Result<bool, String> {
     let f = settings::autostart_override();
@@ -704,7 +792,7 @@ pub async fn get_autostart() -> Result<bool, String> {
     })
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub async fn set_autostart(enabled: bool) -> Result<(), String> {
     let f = settings::autostart_override();
@@ -831,8 +919,10 @@ fn open_https(url: &str) -> Result<(), String> {
     if !url.starts_with("https://") {
         return Err(crate::settings::tr("Nur sichere Adressen werden geöffnet.", "Only secure addresses are opened."));
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     return Command::new("xdg-open").arg(url).process_group(0).spawn().map(|_| ()).map_err(|e| e.to_string());
+    #[cfg(target_os = "macos")]
+    return crate::macapp::open(url);
     #[cfg(windows)]
     return crate::winapp::open(url);
 }

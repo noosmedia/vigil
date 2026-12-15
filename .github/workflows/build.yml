@@ -1,7 +1,10 @@
-# Baut Vigil für Linux (.deb) und Windows (.exe) und legt die Dateien ins GitHub-Release.
-# Startet bei einem Versions-Tag (v1.2.3) oder von Hand mit Angabe des Tags.
+# Baut Vigil für Linux (.deb), Windows (.exe) und macOS (.dmg für Apple-Chip und Intel) und legt
+# die Dateien ins GitHub-Release. Startet bei einem Versions-Tag (v1.2.3) oder von Hand: mit
+# Angabe des Tags wie bei einem Tag, ohne Tag als Probebau des gewählten Zweigs (ohne Release,
+# die Pakete liegen dann nur als Artefakte am Lauf).
 # Dateien, die schon im Release liegen (z. B. vom signierten Release-Skript), werden nicht
-# ersetzt. Es werden keine Geheimnisse gebraucht; signiert wird nur außerhalb von GitHub.
+# ersetzt. Es werden keine Geheimnisse gebraucht; signiert wird nur außerhalb von GitHub
+# (macOS: nur ad hoc, ohne Apple-Entwicklerkonto).
 name: Pakete bauen
 
 on:
@@ -10,14 +13,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version als Tag, z. B. v0.4.8'
-        required: true
+        description: 'Version als Tag, z. B. v0.4.8 (leer: Probebau ohne Release)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  # Leer bei einem Probebau ohne Tag
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
   # rustc braucht beim Bau einer Abhängigkeit (pxfm) mehr Stapelspeicher
   RUST_MIN_STACK: '33554432'
   CARGO_TERM_COLOR: always
@@ -31,6 +36,7 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Version prüfen
+        if: env.TAG != ''
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Ungültiger Tag $TAG"; exit 1; }
           V="$(node -p 'require("./package.json").version')"
@@ -49,7 +55,7 @@ jobs:
         run: npm run tauri build
       - name: Paket prüfen
         run: |
-          f="target/release/bundle/deb/Vigil_${TAG#v}_amd64.deb"
+          f="target/release/bundle/deb/Vigil_$(node -p 'require("./package.json").version')_amd64.deb"
           ls -la "$f"
           dpkg-deb --info "$f"
           dpkg-deb --contents "$f" | grep -E 'usr/bin/vigil$|usr/lib/vigil/vigil-helper$'
@@ -83,7 +89,7 @@ jobs:
         run: npm run tauri build -- --target x86_64-pc-windows-gnu
       - name: Installer prüfen
         run: |
-          f="target/x86_64-pc-windows-gnu/release/bundle/nsis/Vigil_${TAG#v}_x64-setup.exe"
+          f="target/x86_64-pc-windows-gnu/release/bundle/nsis/Vigil_$(node -p 'require("./package.json").version')_x64-setup.exe"
           ls -la "$f"
           file "$f"
       - uses: actions/upload-artifact@v4
@@ -92,9 +98,63 @@ jobs:
           path: target/x86_64-pc-windows-gnu/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
 
+  macos:
+    name: macOS (.dmg, ${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple-Chip
+            runner: macos-14
+            target: aarch64-apple-darwin
+          - name: Intel
+            runner: macos-13
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: GnuPG
+        run: command -v gpg || brew install gnupg
+      - run: npm ci
+      - name: Tests des Kerns
+        run: cargo test -p vigil-core --target ${{ matrix.target }}
+      - name: Helfer und ClamAV vorbereiten
+        run: bash packaging/macos/prepare.sh ${{ matrix.target }}
+      - name: Bauen
+        run: npm run tauri build -- --target ${{ matrix.target }} --bundles app,dmg
+      - name: Paket prüfen
+        run: |
+          B="target/${{ matrix.target }}/release/bundle"
+          ls -la "$B/dmg"
+          R="$B/macos/Vigil.app/Contents/Resources"
+          ls -la "$R" "$R/clamav/bin" "$R/clamav/sbin" "$R/clamav/lib"
+          codesign --verify --verbose "$B/macos/Vigil.app"
+          # Keine persönlichen Pfade aus dem Bau-Rechner in den Programmen
+          if grep -a -l -F "/Users/runner" "$B/macos/Vigil.app/Contents/MacOS/vigil" "$R/vigil-helper"; then
+            echo "::warning::Programme enthalten Pfade des Bau-Rechners (nur /Users/runner, keine persönlichen Daten)."
+          fi
+      - name: Rauchtest
+        run: bash packaging/macos/smoke-test.sh "target/${{ matrix.target }}/release/bundle/macos/Vigil.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   release:
     name: Release
-    needs: [linux, windows]
+    # Nur mit Tag (bei einem Probebau ohne Tag kein Release)
+    if: inputs.tag != '' || github.ref_type == 'tag'
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

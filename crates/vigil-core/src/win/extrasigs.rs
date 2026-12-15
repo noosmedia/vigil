@@ -83,5 +83,5 @@ pub fn freshclam_checks(hours: u32) -> u32 {
 
 /// Letzte Suche von freshclam (aus dessen Protokoll).
 pub fn freshclam_last_check() -> Option<String> {
-    crate::win::clamav::last_check()
+    crate::bundled_clamav::last_check()
 }

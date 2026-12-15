@@ -12,7 +12,7 @@
   import { ask } from '../components/Confirm.svelte'
   import { app } from '../lib/store.svelte'
   import { DAY_IDS, dateTime, relative } from '../lib/format'
-  import { i18n, isWindows, t } from '../lib/i18n.svelte'
+  import { i18n, isMac, isWindows, t } from '../lib/i18n.svelte'
   import { toasts } from '../lib/toast.svelte'
   import { fonts, looks, palettes } from '../lib/types'
   import type { Config, Day, HelperResult, Settings } from '../lib/types'
@@ -293,8 +293,8 @@
         </div>
         <div class="hint">{t('settings.virus.intervalHint')}</div>
       </li>
-      <!-- Zusätzliche Virendaten (Sanesecurity) gibt es unter Windows noch nicht -->
-      {#if !isWindows}
+      <!-- Zusätzliche Virendaten (Sanesecurity) gibt es unter Windows und macOS noch nicht -->
+      {#if !isWindows && !isMac}
       <li class="opt">
         <label class="switch">
           <input type="checkbox" role="switch" aria-label={t('settings.virus.extra')} checked={draft.extraSignatures ?? true} onchange={(e) => (draft!.extraSignatures = e.currentTarget.checked)} />

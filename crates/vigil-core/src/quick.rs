@@ -5,20 +5,20 @@ use crate::i18n::Text;
 use crate::paths;
 use crate::tr;
 use std::fs;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::fs::OpenOptions;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::io::Read;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 /// Unterordner je Benutzer (nach Download- und Desktop-Ordner).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 const HOME_DIRS: &[&str] = &[".local/bin", "bin", ".local/share/applications", ".config/autostart", ".config/systemd/user"];
 
 /// Startdateien je Benutzer.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 const HOME_FILES: &[&str] = &[
     ".bashrc",
     ".profile",
@@ -30,8 +30,30 @@ const HOME_FILES: &[&str] = &[
     ".xsessionrc",
 ];
 
+/// macOS: Startobjekte je Benutzer (Download- und Schreibtischordner kommen aus `user_dirs`).
+#[cfg(target_os = "macos")]
+const HOME_DIRS: &[&str] = &["Library/LaunchAgents"];
+
+/// macOS: Startdateien der Shells je Benutzer.
+#[cfg(target_os = "macos")]
+const HOME_FILES: &[&str] = &[".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bash_profile", ".bashrc", ".profile"];
+
+/// macOS: Systemorte der Schnellprüfung (temporäre Ordner, Startobjekte für alle Benutzer,
+/// selbst installierte Programme, gemeinsamer Ordner). `/tmp` ist unter macOS eine Verknüpfung
+/// auf `/private/tmp`.
+#[cfg(target_os = "macos")]
+pub const SYSTEM_PATHS: &[&str] = &[
+    "/private/tmp",
+    "/private/var/tmp",
+    "/Library/LaunchAgents",
+    "/Library/LaunchDaemons",
+    "/Library/StartupItems",
+    "/usr/local/bin",
+    "/Users/Shared",
+];
+
 /// Systemorte der Schnellprüfung.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const SYSTEM_PATHS: &[&str] = &[
     "/tmp",
     "/var/tmp",
@@ -106,8 +128,30 @@ impl Homes {
         Homes { users, single }
     }
 
+    /// macOS: echte Ordner unter `/Users` (ohne „Shared“ und versteckte Ordner) und `/var/root`.
+    #[cfg(target_os = "macos")]
+    pub fn detect() -> Homes {
+        let mut users: Vec<(String, PathBuf)> = fs::read_dir("/Users")
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+                    .filter_map(|e| Some((e.file_name().to_str()?.to_string(), e.path())))
+                    .filter(|(n, _)| n != "Shared" && !n.starts_with('.'))
+                    .collect()
+            })
+            .unwrap_or_default();
+        users.sort();
+        let single = match users.len() {
+            0 => Some("root".to_string()),
+            1 => Some(users[0].0.clone()),
+            _ => None,
+        };
+        users.push(("root".into(), PathBuf::from("/var/root")));
+        Homes { users, single }
+    }
+
     /// Ermittelt die Benutzerordner: echte Ordner unter `/home` (keine Verknüpfungen) und `/root`.
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     pub fn detect() -> Homes {
         let mut users: Vec<(String, PathBuf)> = fs::read_dir("/home")
             .map(|rd| {
@@ -161,7 +205,7 @@ fn exists_plain(p: &Path) -> bool {
 
 /// Liest einen Eintrag aus `~/.config/user-dirs.dirs`, z. B. `XDG_DOWNLOAD_DIR="$HOME/Downloads"`.
 /// `None`, wenn Datei oder Eintrag fehlen. Liefert nie den Benutzerordner selbst.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn xdg_dir(home: &Path, key: &str) -> Option<PathBuf> {
     let f = OpenOptions::new()
         .read(true)
@@ -189,8 +233,14 @@ fn xdg_dir(home: &Path, key: &str) -> Option<PathBuf> {
     (clean && p.components().ne(home.components())).then_some(p)
 }
 
+/// macOS: Download- und Schreibtischordner (heißen im Dateisystem immer `Downloads` und `Desktop`).
+#[cfg(target_os = "macos")]
+fn user_dirs(home: &Path) -> Vec<PathBuf> {
+    vec![home.join("Downloads"), home.join("Desktop")]
+}
+
 /// Download- und Desktop-Ordner eines Benutzers (laut user-dirs.dirs, sonst Standardnamen).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn user_dirs(home: &Path) -> Vec<PathBuf> {
     let mut v = Vec::new();
     match xdg_dir(home, "XDG_DOWNLOAD_DIR") {
@@ -221,9 +271,44 @@ pub fn running_programs() -> Vec<PathBuf> {
     v
 }
 
+/// macOS: Programme aller laufenden Prozesse über `proc_pidpath`, nur reguläre Dateien, ohne
+/// Doppelte, nach Pfad sortiert. Programme im versiegelten Systemvolume (`/System`, `/usr/bin` …)
+/// sind enthalten; der Systemschutz hält sie unverändert, die Prüfung schadet aber nicht.
+#[cfg(target_os = "macos")]
+pub fn running_programs() -> Vec<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: NULL-Puffer fragt nur die nötige Größe ab
+    let n = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    if n <= 0 {
+        return Vec::new();
+    }
+    let mut pids = vec![0 as libc::c_int; n as usize + 64];
+    let bytes = (pids.len() * std::mem::size_of::<libc::c_int>()) as libc::c_int;
+    // SAFETY: Puffer mit passender Größe
+    let got = unsafe { libc::proc_listallpids(pids.as_mut_ptr().cast(), bytes) };
+    if got <= 0 {
+        return Vec::new();
+    }
+    pids.truncate(got as usize);
+    let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    let mut v: Vec<PathBuf> = pids
+        .into_iter()
+        .filter(|&pid| pid > 0)
+        .filter_map(|pid| {
+            // SAFETY: Puffer mit PROC_PIDPATHINFO_MAXSIZE Bytes
+            let len = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
+            (len > 0).then(|| PathBuf::from(std::ffi::OsStr::from_bytes(&buf[..len as usize])))
+        })
+        .filter(|p| p.is_absolute() && fs::symlink_metadata(p).map(|m| m.is_file()).unwrap_or(false))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
 /// Programme aller laufenden Prozesse: Ziel von `/proc/<pid>/exe`, nur reguläre Dateien,
 /// ohne gelöschte, ohne Doppelte, nach Pfad sortiert.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn running_programs() -> Vec<PathBuf> {
     let Ok(rd) = fs::read_dir("/proc") else { return Vec::new() };
     let mut v: Vec<PathBuf> = rd

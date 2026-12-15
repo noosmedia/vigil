@@ -34,6 +34,8 @@ export default {
     loadError: 'Daten nicht lesbar: {e}',
     loading: 'Zustand wird gelesen.',
     setup: 'Der Prüfdienst ist noch nicht installiert. Ein Befehl im Terminal genügt.',
+    setupNow: 'Jetzt einrichten',
+    setupFailed: 'Einrichtung fehlgeschlagen',
     counting: '{kind}: {n} Dateien erfasst, gleich geht es los.',
     scanning: '{kind} läuft.',
     scanningScheduled: '{kind} läuft nach Zeitplan.',
@@ -361,6 +363,7 @@ export default {
     },
   },
   pro: {
+    notOnMac: 'Vigil Pro gibt es noch nicht für macOS. Der Virenschutz von Vigil ist auf dem Mac vollständig nutzbar.',
     title: 'Vigil Pro',
     teaser: 'Mehr Komfort und Tiefe für Ihren Rechner. Der Schutz selbst bleibt immer kostenlos.',
     features: {
@@ -449,6 +452,30 @@ export default {
   },
   days: { mon: 'Mo', tue: 'Di', wed: 'Mi', thu: 'Do', fri: 'Fr', sat: 'Sa', sun: 'So' },
   // Abweichende Texte unter Windows (gleiche Schlüssel wie oben, Vorrang vor den allgemeinen)
+  mac: {
+    overview: {
+      setup: 'Vigil ist auf diesem Mac noch nicht eingerichtet. Ein Klick genügt; macOS fragt dabei nach Ihrem Administratorpasswort.',
+      band: { hardeningNone: 'Updates, Firewall und FileVault' },
+      actions: { afterSetup: 'Nach der Einrichtung erscheint hier der Schutzstatus. Die ersten Virendaten zu laden dauert einige Minuten.' },
+    },
+    problems: { freshclam: 'Der Vigil-Dienst läuft nicht, neue Virendaten werden nicht geladen' },
+    system: {
+      sub: 'Neben Viren gefährden fehlende Updates, ausgeschaltete Schutzfunktionen und offene Dienste den Mac. Der Systemcheck sieht sich all das an.',
+      lynisNote: '',
+      fixTexts: {
+        'firewall-enable': 'Die Firewall von macOS wird eingeschaltet. Ausgehende Verbindungen wie Browser, Mail und Updates laufen normal weiter.',
+        'services-enable': 'Startet den Vigil-Dienst und damit den Prüfdienst clamd neu. Der Prüfdienst belegt etwa 1 GB Arbeitsspeicher.',
+      },
+      managerFailed: 'Systemeinstellungen nicht startbar',
+    },
+    settings: {
+      sub: 'Darstellung, Sprache und Wächter gelten sofort. Zeitplan und Prüfbereich gelten für den ganzen Mac; macOS fragt beim Speichern nach Ihrem Administratorpasswort.',
+      plans: { systemcheck: { hint: 'Softwareupdates, Firewall, FileVault, Gatekeeper' } },
+      mountsHint: 'Bei der vollständigen Prüfung auch externe Laufwerke, Speicherkarten, Netzlaufwerke und geöffnete Disk-Images prüfen.',
+      noExcluded: 'Keine. Systemvolumes, Auslagerung und die Daten von Vigil sind immer ausgenommen.',
+      about: { engine: 'Erkennung durch ClamAV, Systemprüfung mit den Bordmitteln von macOS.' },
+    },
+  },
   win: {
     overview: {
       setup: 'Der Vigil-Dienst ist nicht eingerichtet. Bitte installieren Sie Vigil neu.',

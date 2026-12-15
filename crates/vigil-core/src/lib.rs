@@ -6,7 +6,9 @@
 //! Betriebssystem-Schichten: Module, deren Arbeitsweise sich zwischen Linux und Windows
 //! grundlegend unterscheidet (Systemcheck, Zeitplan, Signaturaktualisierung, zusätzliche
 //! Signaturen, sicherer Dateizugriff), haben unter Windows eine eigene Datei in `win/` mit
-//! derselben Schnittstelle. Kleinere Unterschiede stehen mit `cfg` direkt im Modul.
+//! derselben Schnittstelle. macOS nutzt Zeitplan, Signaturaktualisierung und zusätzliche
+//! Signaturen aus `win/` (mitgeliefertes ClamAV, Zeitplan im Dienst) und hat einen eigenen
+//! Systemcheck in `mac/`. Kleinere Unterschiede stehen mit `cfg` direkt im Modul.
 
 pub mod i18n;
 
@@ -14,7 +16,7 @@ pub mod actions;
 pub mod clamd;
 pub mod config;
 pub mod engine;
-#[cfg_attr(windows, path = "win/extrasigs.rs")]
+#[cfg_attr(any(windows, target_os = "macos"), path = "win/extrasigs.rs")]
 pub mod extrasigs;
 pub mod fsutil;
 pub mod lock;
@@ -24,20 +26,29 @@ pub mod quarantine;
 pub mod quick;
 pub mod reports;
 pub mod scanner;
-#[cfg_attr(windows, path = "win/schedule.rs")]
+#[cfg_attr(any(windows, target_os = "macos"), path = "win/schedule.rs")]
 pub mod schedule;
 pub mod selfupdate;
 pub mod sign;
 pub mod state;
 pub mod sysinfo;
 #[cfg_attr(windows, path = "win/systemcheck.rs")]
+#[cfg_attr(target_os = "macos", path = "mac/systemcheck.rs")]
 pub mod systemcheck;
 pub mod types;
-#[cfg_attr(windows, path = "win/update.rs")]
+#[cfg_attr(any(windows, target_os = "macos"), path = "win/update.rs")]
 pub mod update;
 
 #[cfg(windows)]
 pub mod win;
+#[cfg(target_os = "macos")]
+pub mod mac;
+/// Mitgeliefertes ClamAV (Windows und macOS, gleiche Schnittstelle). Unter Linux nutzt Vigil
+/// das ClamAV der Paketverwaltung.
+#[cfg(windows)]
+pub use win::clamav as bundled_clamav;
+#[cfg(target_os = "macos")]
+pub use mac::clamav as bundled_clamav;
 
 pub mod cmd;
 #[cfg_attr(windows, path = "win/secure_fs.rs")]

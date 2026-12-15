@@ -21,6 +21,10 @@ ed25519-dalek = "3"
 base64 = "0.23"
 sha2 = "0.11"
 
+# macOS: Benachrichtigungen der Mitteilungszentrale
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri-plugin-notification = "2"
+
 # Windows: Benachrichtigungen, Zustand des Vigil-Dienstes, UAC-Aufruf, Autostart, Systemsprache
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-notification = "2"

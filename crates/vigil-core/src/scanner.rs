@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
 /// Immer ausgeschlossen (`/dev` außer `/dev/shm`).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub const ALWAYS_EXCLUDED: &[&str] = &[
     "/proc",
     "/sys",
@@ -58,6 +58,22 @@ fn always_excluded() -> Vec<PathBuf> {
     }
     v
 }
+
+/// Immer ausgeschlossen unter macOS: `/System/Volumes` enthält das Datenvolume ein zweites Mal
+/// (über Firmlinks schon unter `/` erreichbar) sowie Auslagerung und Systemvolumes; dazu Geräte,
+/// automatisch eingebundene Netzordner und Verwaltungsdaten der Dateisysteme.
+#[cfg(target_os = "macos")]
+pub const ALWAYS_EXCLUDED: &[&str] = &[
+    "/System/Volumes",
+    "/dev",
+    "/private/var/vm",
+    "/net",
+    "/home",
+    "/Network",
+    "/.vol",
+    "/.fseventsd",
+    "/.Spotlight-V100",
+];
 
 #[cfg(unix)]
 fn always_excluded() -> Vec<PathBuf> {
@@ -93,11 +109,14 @@ impl Exclusions {
         list.push(sysinfo::database_dir());
         list.extend(cfg.scan.exclude_paths.iter().map(PathBuf::from));
         if kind == JobKind::Full && !cfg.scan.include_mounts {
-            #[cfg(unix)]
+            #[cfg(target_os = "linux")]
             {
                 list.push("/mnt".into());
                 list.push("/media".into());
             }
+            // macOS: externe Laufwerke, Netzlaufwerke und Disk-Images erscheinen unter /Volumes
+            #[cfg(target_os = "macos")]
+            list.push("/Volumes".into());
             // Windows: USB-Laufwerke, Netzlaufwerke und CDs nur mit includeMounts
             #[cfg(windows)]
             list.extend(
@@ -885,8 +904,9 @@ fn run_clamscan(
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(crate::win::CREATE_NO_WINDOW);
-        crate::win::clamav::clamscan_args(&mut command);
     }
+    #[cfg(any(windows, target_os = "macos"))]
+    crate::bundled_clamav::clamscan_args(&mut command);
     let mut child = command
         .arg("--no-summary")
         .arg("--stdout")
