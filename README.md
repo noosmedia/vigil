@@ -5,14 +5,14 @@
 <h1 align="center">Vigil</h1>
 
 <p align="center">
-  Virenschutz für Linux und Windows, mit ClamAV, freundlich und ruhig.<br>
+  Virenschutz für Linux, Windows und macOS, mit ClamAV, freundlich und ruhig.<br>
   <b>Deutsch</b> · <a href="#english">English</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/noosmedia/vigil/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/noosmedia/vigil?label=Version"></a>
   <a href="LICENSE"><img alt="Lizenz GPL-3.0-or-later" src="https://img.shields.io/badge/Lizenz-GPL--3.0--or--later-blue"></a>
-  <img alt="Linux und Windows" src="https://img.shields.io/badge/Linux%20%7C%20Windows%2010%2F11-informational">
+  <img alt="Linux, Windows und macOS" src="https://img.shields.io/badge/Linux%20%7C%20Windows%2010%2F11%20%7C%20macOS%2011%2B-informational">
 </p>
 
 ![Rundgang durch Vigil: vier Ansichten, verschiedene Farbwelten, hell und dunkel](docs/screenshots/vigil-rundgang.gif)
@@ -22,7 +22,7 @@
 - **Prüft nach Zeitplan** mit ClamAV: Schnellprüfung der Orte, an denen Schadsoftware meist landet (Downloads, Desktop, Autostart, Temp), vollständige Prüfung aller Laufwerke oder einzelne Ordner. Pausieren und Abbrechen jederzeit.
 - **Download-Wächter**: Neue Dateien im Download-Ordner werden sofort geprüft, mit Benachrichtigung bei einem Fund.
 - **Quarantäne**: Funde werden eingeschlossen und lassen sich wiederherstellen, freigeben oder endgültig löschen.
-- **Systemcheck**: Unter Linux Updates, Firewall, offene Ports, Rootkits (rkhunter) und Härtung (Lynis); unter Windows Windows Update, Microsoft Defender, Firewall, BitLocker und offene Ports. Mit verständlichen Erklärungen und Lösungen per Klick.
+- **Systemcheck**: Unter Linux Updates, Firewall, offene Ports, Rootkits (rkhunter) und Härtung (Lynis); unter Windows Windows Update, Microsoft Defender, Firewall, BitLocker und offene Ports; unter macOS Updates, Firewall, Gatekeeper, Systemintegritätsschutz, FileVault und offene Ports. Mit verständlichen Erklärungen und Lösungen per Klick.
 - **Updates** für Vigil selbst, jede Version mit Ed25519 signiert und vor der Installation geprüft.
 - **Vier Ansichten** (Schild, Radar, Signal, Ebenen), **zehn Farbwelten**, acht Schriften, hell und dunkel, Deutsch und Englisch. Alles lässt sich oben rechts über das Palettensymbol direkt umschalten. Läuft im Tray mit Live-Menü, das Logo zeigt beim Prüfen den Fortschritt.
 
@@ -49,7 +49,13 @@ Das Paket bringt ClamAV, rkhunter und Lynis mit. `--no-install-recommends` verhi
 
 **Windows 10 und 11** (64 Bit): `Vigil_<version>_x64-setup.exe` starten. Der Installer richtet den Vigil-Dienst ein und bringt ClamAV mit. Vigil arbeitet neben Microsoft Defender. Der Installer ist nicht mit einem Zertifikat signiert, deshalb fragt Windows SmartScreen beim ersten Start nach („Weitere Informationen“, dann „Trotzdem ausführen“).
 
-Weitere Updates installiert Vigil selbst.
+**macOS 11 oder neuer**: `Vigil_<version>_aarch64.dmg` für Macs mit Apple-Chip (M1 und neuer), `Vigil_<version>_x64.dmg` für Macs mit Intel-Prozessor. Die `.dmg` öffnen und Vigil in den Ordner „Programme“ ziehen.
+
+- Vigil ist nicht von Apple beglaubigt. Beim ersten Start meldet macOS deshalb, dass die App nicht überprüft werden kann. Dann unter Systemeinstellungen → Datenschutz & Sicherheit auf „Dennoch öffnen“ klicken.
+- In Vigil auf „Jetzt einrichten“ klicken und das Administratorpasswort eingeben. Damit richtet Vigil seinen Dienst ein und bringt ClamAV mit. Beim ersten Start lädt der Dienst die Virendaten, das dauert einige Minuten.
+- Damit Vigil alle Ordner prüfen kann, unter Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff `vigil-helper` aus `/Library/Application Support/Vigil/lib` hinzufügen. Der Systemcheck zeigt an, ob das fehlt.
+
+Unter Linux und Windows installiert Vigil weitere Updates selbst. Auf dem Mac gibt es neue Versionen auf der Release-Seite. Vigil Pro gibt es für macOS noch nicht.
 
 ## Kostenlos und frei
 
@@ -75,7 +81,7 @@ rustup target add x86_64-pc-windows-gnu
 npm run tauri build -- --target x86_64-pc-windows-gnu
 ```
 
-Bei jeder neuen Version baut GitHub beide Pakete aus diesem Code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
+Die Mac-Fassung baut man auf einem Mac (`packaging/macos/prepare.sh <Ziel>`, danach `npm run tauri build -- --target <Ziel>`). Bei jeder neuen Version baut GitHub alle Pakete aus diesem Code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
 
 Entwicklung: `npm run tauri dev`. Ohne installierten Helfer zeigt die App den Einrichtungsbildschirm. Für Tests ohne Administratorrechte setzt `VIGIL_DEV=1` zusammen mit `VIGIL_DATA_DIR`, `VIGIL_CONFIG_DIR` und `VIGIL_HELPER_DIR` eigene Ordner ein.
 
@@ -86,8 +92,8 @@ Entwicklung: `npm run tauri dev`. Ohne installierten Helfer zeigt die App den Ei
 | `src/` | Oberfläche (Svelte 5, TypeScript) |
 | `src-tauri/` | Desktop-App mit Tray, Download-Wächter und Updates (Tauri 2) |
 | `crates/vigil-core/` | Scanner, Quarantäne, Systemcheck, Zeitplan, Datenformate |
-| `crates/vigil-helper/` | Helfer mit Administratorrechten: unter Linux über pkexec und systemd-Timer, unter Windows als Vigil-Dienst und über die Benutzerkontensteuerung |
-| `packaging/` | polkit-Regel, systemd-Units, Paketskripte, Windows-Installer |
+| `crates/vigil-helper/` | Helfer mit Administratorrechten: unter Linux über pkexec und systemd-Timer, unter Windows als Vigil-Dienst und über die Benutzerkontensteuerung, unter macOS als LaunchDaemon |
+| `packaging/` | polkit-Regel, systemd-Units, Paketskripte, Windows-Installer, Mac-Bauskript |
 | `docs/WINDOWS.md` | Einzelheiten zur Windows-Fassung |
 
 Änderungen stehen im [CHANGELOG](CHANGELOG.md).
@@ -98,14 +104,14 @@ Entwicklung: `npm run tauri dev`. Ohne installierten Helfer zeigt die App den Ei
 
 ## English
 
-Antivirus for Linux and Windows, built on ClamAV, friendly and calm.
+Antivirus for Linux, Windows and macOS, built on ClamAV, friendly and calm.
 
 ### What Vigil does
 
 - **Scheduled scans** with ClamAV: a quick scan of the places where malware usually lands (downloads, desktop, autostart, temp), a full scan of all drives or single folders. Pause and cancel at any time.
 - **Download watcher**: new files in the download folder are scanned immediately, with a notification on a finding.
 - **Quarantine**: findings are locked away and can be restored, allowed or deleted for good.
-- **System check**: on Linux updates, firewall, open ports, rootkits (rkhunter) and hardening (Lynis); on Windows Windows Update, Microsoft Defender, firewall, BitLocker and open ports. With plain explanations and one-click fixes.
+- **System check**: on Linux updates, firewall, open ports, rootkits (rkhunter) and hardening (Lynis); on Windows Windows Update, Microsoft Defender, firewall, BitLocker and open ports; on macOS updates, firewall, Gatekeeper, System Integrity Protection, FileVault and open ports. With plain explanations and one-click fixes.
 - **Updates** for Vigil itself, every version signed with Ed25519 and verified before installing.
 - **Four views** (Shield, Radar, Signal, Layers), **ten colour worlds**, eight fonts, light and dark, German and English. Switch everything directly with the palette icon at the top right. Lives in the tray with a live menu; the logo shows the progress while scanning.
 
@@ -125,7 +131,13 @@ The package brings ClamAV, rkhunter and Lynis. `--no-install-recommends` keeps r
 
 **Windows 10 and 11** (64-bit): run `Vigil_<version>_x64-setup.exe`. The installer sets up the Vigil service and brings ClamAV. Vigil works alongside Microsoft Defender. The installer is not signed with a certificate, so Windows SmartScreen asks on first launch ("More info", then "Run anyway").
 
-Vigil installs further updates by itself.
+**macOS 11 or later**: `Vigil_<version>_aarch64.dmg` for Macs with Apple silicon (M1 and later), `Vigil_<version>_x64.dmg` for Macs with an Intel processor. Open the `.dmg` and drag Vigil into the Applications folder.
+
+- Vigil is not notarized by Apple, so on first launch macOS says it cannot verify the app. Then click "Open Anyway" under System Settings → Privacy & Security.
+- In Vigil, click "Set up now" and enter the administrator password. Vigil then sets up its service and brings ClamAV. On first start the service downloads the virus data, which takes a few minutes.
+- To let Vigil scan every folder, add `vigil-helper` from `/Library/Application Support/Vigil/lib` under System Settings → Privacy & Security → Full Disk Access. The system check shows whether this is missing.
+
+On Linux and Windows Vigil installs further updates by itself. On the Mac, new versions are on the releases page. Vigil Pro is not available for macOS yet.
 
 ### Free and open
 
@@ -149,7 +161,7 @@ rustup target add x86_64-pc-windows-gnu
 npm run tauri build -- --target x86_64-pc-windows-gnu
 ```
 
-For every new version GitHub builds both packages from this code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
+The Mac version is built on a Mac (`packaging/macos/prepare.sh <target>`, then `npm run tauri build -- --target <target>`). For every new version GitHub builds all packages from this code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
 
 Development: `npm run tauri dev`. Without the installed helper the app shows the setup screen. For tests without administrator rights, `VIGIL_DEV=1` together with `VIGIL_DATA_DIR`, `VIGIL_CONFIG_DIR` and `VIGIL_HELPER_DIR` uses separate folders.
 

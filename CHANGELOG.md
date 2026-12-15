@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.9 (2026-12-16)
+
+### Neu
+- Vigil gibt es jetzt auch für macOS 11 und neuer, als `.dmg` für Macs mit Apple-Chip und für Macs mit Intel-Prozessor. Vigil bringt ClamAV mit und richtet nach einem Klick auf „Jetzt einrichten“ seinen Dienst ein.
+- Systemcheck für macOS: Updates, Firewall, Gatekeeper, Systemintegritätsschutz, FileVault, offene Ports und Festplattenvollzugriff.
+- Die Pakete für Linux, Windows und macOS baut GitHub direkt aus dem Quellcode.
+
+### Hinweise
+- Auf dem Mac aktualisiert sich Vigil nicht selbst; neue Versionen gibt es auf der Release-Seite.
+- Vigil Pro gibt es für macOS noch nicht.
+
+---
+
+### New
+- Vigil is now available for macOS 11 and later, as a `.dmg` for Macs with Apple silicon and for Macs with an Intel processor. Vigil brings ClamAV and sets up its service after a click on "Set up now".
+- System check for macOS: updates, firewall, Gatekeeper, System Integrity Protection, FileVault, open ports and Full Disk Access.
+- GitHub builds the packages for Linux, Windows and macOS directly from the source code.
+
+### Notes
+- On the Mac, Vigil does not update itself; new versions are on the releases page.
+- Vigil Pro is not available for macOS yet.
+
 ## 0.4.8 (2026-12-12)
 
 ### Neu
