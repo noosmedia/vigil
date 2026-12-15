@@ -15,7 +15,7 @@
   <img alt="Linux und Windows" src="https://img.shields.io/badge/Linux%20%7C%20Windows%2010%2F11-informational">
 </p>
 
-![Übersicht von Vigil](docs/screenshots/01-uebersicht.png)
+![Rundgang durch Vigil: vier Ansichten, verschiedene Farbwelten, hell und dunkel](docs/screenshots/vigil-rundgang.gif)
 
 ## Was Vigil macht
 
@@ -24,12 +24,16 @@
 - **Quarantäne**: Funde werden eingeschlossen und lassen sich wiederherstellen, freigeben oder endgültig löschen.
 - **Systemcheck**: Unter Linux Updates, Firewall, offene Ports, Rootkits (rkhunter) und Härtung (Lynis); unter Windows Windows Update, Microsoft Defender, Firewall, BitLocker und offene Ports. Mit verständlichen Erklärungen und Lösungen per Klick.
 - **Updates** für Vigil selbst, jede Version mit Ed25519 signiert und vor der Installation geprüft.
-- **Vier Looks, fünf Farbschemata, hell und dunkel**, Deutsch und Englisch. Läuft im Tray mit Live-Menü.
+- **Vier Ansichten** (Schild, Radar, Signal, Ebenen), **zehn Farbwelten**, acht Schriften, hell und dunkel, Deutsch und Englisch. Alles lässt sich oben rechts über das Palettensymbol direkt umschalten. Läuft im Tray mit Live-Menü, das Logo zeigt beim Prüfen den Fortschritt.
 
 | | |
 |---|---|
-| ![Einstellungen](docs/screenshots/02-einstellungen.png) | ![Look Orbit, Farbschema Glut](docs/screenshots/03-orbit-glut.png) |
-| ![Look Terminal, Farbschema Fjord](docs/screenshots/04-terminal-fjord.png) | ![Look Blaupause, hell](docs/screenshots/05-blaupause-hell.png) |
+| ![Ansicht Schild, Farbwelt Aurora](docs/screenshots/01-schild-aurora.png) | ![Ansicht Radar beim Prüfen, Farbwelt Glut](docs/screenshots/02-radar-glut.png) |
+| ![Ansicht Signal beim Prüfen, Farbwelt Fjord](docs/screenshots/03-signal-fjord.png) | ![Ansicht Ebenen, Farbwelt Kobalt hell](docs/screenshots/04-ebenen-kobalt-hell.png) |
+| ![Funde und Quarantäne, Farbwelt Sakura](docs/screenshots/05-funde-sakura.png) | ![Systemcheck, Farbwelt Nebula](docs/screenshots/06-system-nebula.png) |
+| ![Verlauf, Farbwelt Solar hell](docs/screenshots/07-verlauf-solar-hell.png) | ![Einstellungen mit Ansichten und Farbwelten](docs/screenshots/08-einstellungen.png) |
+
+Alle Bilder zeigen erfundene Beispieldaten.
 
 ## Installation
 
@@ -53,7 +57,7 @@ Vigil ist freie Software unter der [GPL-3.0-or-later](LICENSE). Der Schutz ist u
 
 Wer mehr möchte, kann **Vigil Pro** als optionalen Zusatz abonnieren: Software- und Treiber-Updates, USB-Wächter, erweiterter Echtzeitschutz, Mailschutz, Härtungs-Assistent, Systempflege, Berichte und eine Übersicht aller eigenen Geräte. Vigil Pro ist nicht Teil dieses Repositorys und wird nach dem Kauf direkt in Vigil freigeschaltet.
 
-![Vigil Pro](docs/screenshots/06-pro.png)
+![Vigil Pro](docs/screenshots/09-pro-moos.png)
 
 ## Selbst bauen
 
@@ -70,6 +74,8 @@ Das Ergebnis liegt unter `target/release/bundle/deb/`. Den Windows-Installer bau
 rustup target add x86_64-pc-windows-gnu
 npm run tauri build -- --target x86_64-pc-windows-gnu
 ```
+
+Bei jeder neuen Version baut GitHub beide Pakete aus diesem Code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
 
 Entwicklung: `npm run tauri dev`. Ohne installierten Helfer zeigt die App den Einrichtungsbildschirm. Für Tests ohne Administratorrechte setzt `VIGIL_DEV=1` zusammen mit `VIGIL_DATA_DIR`, `VIGIL_CONFIG_DIR` und `VIGIL_HELPER_DIR` eigene Ordner ein.
 
@@ -101,7 +107,9 @@ Antivirus for Linux and Windows, built on ClamAV, friendly and calm.
 - **Quarantine**: findings are locked away and can be restored, allowed or deleted for good.
 - **System check**: on Linux updates, firewall, open ports, rootkits (rkhunter) and hardening (Lynis); on Windows Windows Update, Microsoft Defender, firewall, BitLocker and open ports. With plain explanations and one-click fixes.
 - **Updates** for Vigil itself, every version signed with Ed25519 and verified before installing.
-- **Four looks, five colour schemes, light and dark**, German and English. Lives in the tray with a live menu.
+- **Four views** (Shield, Radar, Signal, Layers), **ten colour worlds**, eight fonts, light and dark, German and English. Switch everything directly with the palette icon at the top right. Lives in the tray with a live menu; the logo shows the progress while scanning.
+
+The screenshots above show made-up sample data.
 
 ### Installation
 
@@ -140,6 +148,8 @@ The result is in `target/release/bundle/deb/`. The Windows installer is built fr
 rustup target add x86_64-pc-windows-gnu
 npm run tauri build -- --target x86_64-pc-windows-gnu
 ```
+
+For every new version GitHub builds both packages from this code ([`.github/workflows/build.yml`](.github/workflows/build.yml)).
 
 Development: `npm run tauri dev`. Without the installed helper the app shows the setup screen. For tests without administrator rights, `VIGIL_DEV=1` together with `VIGIL_DATA_DIR`, `VIGIL_CONFIG_DIR` and `VIGIL_HELPER_DIR` uses separate folders.
 

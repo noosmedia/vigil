@@ -1,0 +1,128 @@
+# Baut Vigil für Linux (.deb) und Windows (.exe) und legt die Dateien ins GitHub-Release.
+# Startet bei einem Versions-Tag (v1.2.3) oder von Hand mit Angabe des Tags.
+# Dateien, die schon im Release liegen (z. B. vom signierten Release-Skript), werden nicht
+# ersetzt. Es werden keine Geheimnisse gebraucht; signiert wird nur außerhalb von GitHub.
+name: Pakete bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version als Tag, z. B. v0.4.8'
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  # rustc braucht beim Bau einer Abhängigkeit (pxfm) mehr Stapelspeicher
+  RUST_MIN_STACK: '33554432'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (.deb)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Version prüfen
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Ungültiger Tag $TAG"; exit 1; }
+          V="$(node -p 'require("./package.json").version')"
+          [ "v$V" = "$TAG" ] || { echo "package.json hat $V, Tag ist $TAG"; exit 1; }
+      - name: Systempakete
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev patchelf build-essential file
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: Bauen
+        run: npm run tauri build
+      - name: Paket prüfen
+        run: |
+          f="target/release/bundle/deb/Vigil_${TAG#v}_amd64.deb"
+          ls -la "$f"
+          dpkg-deb --info "$f"
+          dpkg-deb --contents "$f" | grep -E 'usr/bin/vigil$|usr/lib/vigil/vigil-helper$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+  windows:
+    name: Windows (.exe)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Systempakete
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 nsis gnupg unzip python3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - run: npm ci
+      - name: Bauen
+        run: npm run tauri build -- --target x86_64-pc-windows-gnu
+      - name: Installer prüfen
+        run: |
+          f="target/x86_64-pc-windows-gnu/release/bundle/nsis/Vigil_${TAG#v}_x64-setup.exe"
+          ls -la "$f"
+          file "$f"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: target/x86_64-pc-windows-gnu/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: pakete
+          merge-multiple: true
+      - name: Release anlegen oder ergänzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${TAG#v}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            # Release-Text: Abschnitt "## <version>" aus dem CHANGELOG
+            awk -v v="$V" '$0 ~ "^## " v "( |$)" {f=1; next} /^## [0-9]/ && f {exit} f' CHANGELOG.md > notes.md
+            [ -s notes.md ] || echo "Vigil $V" > notes.md
+            gh release create "$TAG" --title "Vigil $V" --notes-file notes.md --verify-tag
+          fi
+          vorhanden="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          for f in pakete/*; do
+            n="$(basename "$f")"
+            if grep -qxF "$n" <<< "$vorhanden"; then
+              echo "Liegt schon im Release, bleibt unverändert: $n"
+            else
+              gh release upload "$TAG" "$f"
+              echo "Hochgeladen: $n"
+            fi
+          done
