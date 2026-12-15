@@ -12,6 +12,7 @@
 set -euo pipefail
 
 APP="${1:?Pfad zu Vigil.app fehlt}"
+APP="$(cd "$APP" && pwd)"
 RES="$APP/Contents/Resources"
 DATA="/Library/Application Support/Vigil"
 LIB="$DATA/lib"
