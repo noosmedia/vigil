@@ -105,10 +105,10 @@ jobs:
       matrix:
         include:
           - name: Apple-Chip
-            runner: macos-14
+            runner: macos-15
             target: aarch64-apple-darwin
           - name: Intel
-            runner: macos-13
+            runner: macos-15-intel
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
