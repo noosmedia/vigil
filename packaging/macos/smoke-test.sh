@@ -59,7 +59,7 @@ chmod 755 "$T"
 echo 'WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FSLVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo=' | base64 -D > "$T/eicar.com"
 echo '44d88612fea8a8f36de82e1278abb02f:68:Vigil.Test.EICAR' > "$T/test.hdb"
 set +e
-LD_LIBRARY_PATH="$LIB/clamav/lib" "$LIB/clamav/bin/clamscan" --no-summary --database="$T/test.hdb" "$T/eicar.com"
+LD_LIBRARY_PATH="$LIB/clamav/lib" "$LIB/clamav/bin/clamscan" --no-summary --cvdcertsdir="$LIB/clamav/certs" --database="$T/test.hdb" "$T/eicar.com"
 rc=$?
 set -e
 [ "$rc" = 1 ] || fehler "clamscan hat die Testdatei nicht erkannt (Exit $rc)"
