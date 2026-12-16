@@ -55,6 +55,9 @@
       navigate: (page: string) => {
         app.proPage = page
       },
+      // macOS: Softwareupdate bzw. Festplattenvollzugriff in den Systemeinstellungen öffnen
+      openUpdateSettings: () => invoke('open_update_manager'),
+      openPrivacySettings: () => invoke('open_privacy_settings'),
     }
   }
 
