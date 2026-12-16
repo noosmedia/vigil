@@ -363,7 +363,6 @@ export default {
     },
   },
   pro: {
-    notOnMac: 'Vigil Pro is not available for macOS yet. Vigil’s virus protection is fully usable on the Mac.',
     title: 'Vigil Pro',
     teaser: 'More convenience and depth for your computer. Protection itself always stays free.',
     features: {

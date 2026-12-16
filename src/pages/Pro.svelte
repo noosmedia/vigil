@@ -9,7 +9,7 @@
   import { ask } from '../components/Confirm.svelte'
   import { app } from '../lib/store.svelte'
   import { dateOnly, money } from '../lib/format'
-  import { i18n, isMac, t } from '../lib/i18n.svelte'
+  import { i18n, t } from '../lib/i18n.svelte'
   import { toasts } from '../lib/toast.svelte'
   import type { HelperResult, Plan, RawResult } from '../lib/types'
 
@@ -228,10 +228,6 @@
     {/if}
   </header>
 
-  {#if isMac}
-    <!-- Vigil Pro gibt es noch nicht für macOS -->
-    <p class="empty">{t('pro.notOnMac')}</p>
-  {:else}
   {#if proUpdate}
     <!-- Neue Pro-Version auf dem Lizenzserver -->
     <div class="pro-update" in:fly={{ y: -6, duration: 320 }}>
@@ -289,7 +285,6 @@
       <button class="btn" type="submit" class:busy={busy === 'activate'}><Icon name="key" size={14} /><span>{busy === 'activate' ? t('pro.activating') : t('pro.activate')}</span></button>
     </form>
     {#if lic?.error}<p class="err">{lic.error}</p>{/if}
-  {/if}
   {/if}
 </div>
 

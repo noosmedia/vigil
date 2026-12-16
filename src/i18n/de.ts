@@ -363,7 +363,6 @@ export default {
     },
   },
   pro: {
-    notOnMac: 'Vigil Pro gibt es noch nicht für macOS. Der Virenschutz von Vigil ist auf dem Mac vollständig nutzbar.',
     title: 'Vigil Pro',
     teaser: 'Mehr Komfort und Tiefe für Ihren Rechner. Der Schutz selbst bleibt immer kostenlos.',
     features: {

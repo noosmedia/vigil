@@ -55,13 +55,13 @@ Das Paket bringt ClamAV, rkhunter und Lynis mit. `--no-install-recommends` verhi
 - In Vigil auf „Jetzt einrichten“ klicken und das Administratorpasswort eingeben. Damit richtet Vigil seinen Dienst ein und bringt ClamAV mit. Beim ersten Start lädt der Dienst die Virendaten, das dauert einige Minuten.
 - Damit Vigil alle Ordner prüfen kann, unter Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff `vigil-helper` aus `/Library/Application Support/Vigil/lib` hinzufügen. Der Systemcheck zeigt an, ob das fehlt.
 
-Unter Linux und Windows installiert Vigil weitere Updates selbst. Auf dem Mac gibt es neue Versionen auf der Release-Seite. Vigil Pro gibt es für macOS noch nicht.
+Weitere Updates installiert Vigil unter Linux, Windows und macOS selbst.
 
 ## Kostenlos und frei
 
 Vigil ist freie Software unter der [GPL-3.0-or-later](LICENSE). Der Schutz ist und bleibt kostenlos.
 
-Wer mehr möchte, kann **Vigil Pro** als optionalen Zusatz abonnieren: Software- und Treiber-Updates, USB-Wächter, erweiterter Echtzeitschutz, Mailschutz, Härtungs-Assistent, Systempflege, Berichte und eine Übersicht aller eigenen Geräte. Vigil Pro ist nicht Teil dieses Repositorys und wird nach dem Kauf direkt in Vigil freigeschaltet.
+Wer mehr möchte, kann **Vigil Pro** als optionalen Zusatz abonnieren: Software- und Treiber-Updates (Treiber nur unter Linux und Windows), USB-Wächter, erweiterter Echtzeitschutz, Mailschutz, Härtungs-Assistent, Systempflege, Berichte und eine Übersicht aller eigenen Geräte. Vigil Pro ist nicht Teil dieses Repositorys und wird nach dem Kauf direkt in Vigil freigeschaltet.
 
 ![Vigil Pro](docs/screenshots/09-pro-moos.png)
 
@@ -137,13 +137,13 @@ The package brings ClamAV, rkhunter and Lynis. `--no-install-recommends` keeps r
 - In Vigil, click "Set up now" and enter the administrator password. Vigil then sets up its service and brings ClamAV. On first start the service downloads the virus data, which takes a few minutes.
 - To let Vigil scan every folder, add `vigil-helper` from `/Library/Application Support/Vigil/lib` under System Settings → Privacy & Security → Full Disk Access. The system check shows whether this is missing.
 
-On Linux and Windows Vigil installs further updates by itself. On the Mac, new versions are on the releases page. Vigil Pro is not available for macOS yet.
+On Linux, Windows and macOS Vigil installs further updates by itself.
 
 ### Free and open
 
 Vigil is free software under the [GPL-3.0-or-later](LICENSE). Protection is and stays free.
 
-For more, **Vigil Pro** is an optional subscription: software and driver updates, USB guard, extended real-time protection, mail protection, hardening assistant, system cleanup, reports and an overview of all your devices. Vigil Pro is not part of this repository and is activated directly in Vigil after purchase.
+For more, **Vigil Pro** is an optional subscription: software and driver updates (drivers on Linux and Windows only), USB guard, extended real-time protection, mail protection, hardening assistant, system cleanup, reports and an overview of all your devices. Vigil Pro is not part of this repository and is activated directly in Vigil after purchase.
 
 ### Building
 
