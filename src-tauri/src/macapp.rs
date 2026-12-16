@@ -34,6 +34,38 @@ pub fn service_installed() -> bool {
     helper_exe().is_file() && service::installed()
 }
 
+/// Ist der eingerichtete Dienst mindestens so neu wie die App? Nach dem Austausch der App per
+/// .dmg ist er es nicht; dann zeigt die App wieder „Jetzt einrichten“ (bringt Helfer, ClamAV und
+/// Dienst aus der neuen App auf den neuen Stand). Fassungen ohne Versionsdatei gelten als älter.
+pub fn service_current() -> bool {
+    let Ok(v) = std::fs::read_to_string(paths::lib_dir().join("version")) else { return false };
+    !vigil_core::selfupdate::version_greater(vigil_core::VERSION, v.trim()).unwrap_or(true)
+}
+
+/// Version der App auf der Platte (Info.plist des eigenen Bundles), unabhängig von der laufenden.
+fn bundle_version() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let plist = exe.parent()?.parent()?.join("Info.plist");
+    let text = std::fs::read_to_string(plist).ok()?;
+    let after = &text[text.find("<key>CFBundleShortVersionString</key>")?..];
+    let start = after.find("<string>")? + "<string>".len();
+    let end = after[start..].find("</string>")?;
+    Some(after[start..start + end].trim().to_string())
+}
+
+/// Nach einem automatischen Update (der Vigil-Dienst tauscht die App aus) läuft noch die alte
+/// Fassung. Sobald die App auf der Platte eine andere Version hat, startet Vigil neu.
+pub fn watch_bundle_version(app: tauri::AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        if let Some(v) = bundle_version() {
+            if v != vigil_core::VERSION {
+                app.restart();
+            }
+        }
+    });
+}
+
 /// Antwortet der Vigil-Dienst auf seinem Socket?
 pub fn service_running() -> bool {
     std::os::unix::net::UnixStream::connect(service::SOCKET_PATH).is_ok()

@@ -723,6 +723,8 @@ fn cmd_self_update(auto: bool, opts: &Opts) -> Result<Success, Fail> {
         let (deb, sig) = (opts.abs_path("deb")?, opts.abs_path("sig")?);
         let staged = selfupdate::stage_files(&deb, &sig).map_err(error)?;
         let msg = selfupdate::install_staged(&staged, None).map_err(error)?;
+        #[cfg(target_os = "macos")]
+        let msg = mac_after_update(msg)?;
         return Ok(Success::new(msg).with("installed", true));
     }
 
@@ -740,7 +742,16 @@ fn cmd_self_update(auto: bool, opts: &Opts) -> Result<Success, Fail> {
     }
     let staged = net::download_release(&release).map_err(error)?;
     let msg = selfupdate::install_staged(&staged, Some(&release.version)).map_err(error)?;
+    #[cfg(target_os = "macos")]
+    let msg = mac_after_update(msg)?;
     Ok(Success::new(msg).with("installed", true).with("version", release.version))
+}
+
+/// macOS: nach dem Austausch der App Helfer, ClamAV und Dienst auf den neuen Stand bringen.
+#[cfg(target_os = "macos")]
+fn mac_after_update(msg: vigil_core::i18n::Text) -> Result<vigil_core::i18n::Text, Fail> {
+    let more = macsvc::after_update().map_err(error)?;
+    Ok(vigil_core::i18n::Text::new(format!("{} {}", msg.de, more.de), format!("{} {}", msg.en, more.en)))
 }
 
 /// Startet `vigil-pro` (nach Prüfung) mit erfasster Ausgabe, für install-hooks und remove-hooks.

@@ -155,6 +155,8 @@ fn main() {
             winapp::init_autostart();
             #[cfg(target_os = "macos")]
             macapp::init_autostart();
+            #[cfg(target_os = "macos")]
+            macapp::watch_bundle_version(handle.clone());
 
             // Fenster schließen versteckt es nur, Vigil wacht im Tray weiter
             if let Some(w) = app.get_webview_window("main") {

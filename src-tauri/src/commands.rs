@@ -124,7 +124,7 @@ fn installed() -> bool {
 /// macOS: Helfer und LaunchDaemon eingerichtet (über „Jetzt einrichten“ in der App).
 #[cfg(target_os = "macos")]
 fn installed() -> bool {
-    crate::macapp::helper_exe().exists() && (paths::is_dev() || crate::macapp::service_installed())
+    crate::macapp::helper_exe().exists() && (paths::is_dev() || (crate::macapp::service_installed() && crate::macapp::service_current()))
 }
 
 /// Ausgabe eines Helfer-Aufrufs. `code` ist `None`, wenn der Helfer durch ein Signal endete

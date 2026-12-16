@@ -137,17 +137,26 @@ jobs:
           ls -la "$B/dmg"
           R="$B/macos/Vigil.app/Contents/Resources"
           ls -la "$R" "$R/clamav/bin" "$R/clamav/sbin" "$R/clamav/lib"
-          codesign --verify --verbose "$B/macos/Vigil.app"
+          codesign --verify --deep --strict --verbose "$B/macos/Vigil.app"
           # Keine persönlichen Pfade aus dem Bau-Rechner in den Programmen
           if grep -a -l -F "/Users/runner" "$B/macos/Vigil.app/Contents/MacOS/vigil" "$R/vigil-helper"; then
             echo "::warning::Programme enthalten Pfade des Bau-Rechners (nur /Users/runner, keine persönlichen Daten)."
           fi
+          # App-Archiv für das Selbst-Update (signiert wird es erst auf dem Update-Server-Weg)
+          V="$(node -p 'require("./package.json").version')"
+          A="${{ matrix.target == 'aarch64-apple-darwin' && 'aarch64' || 'x64' }}"
+          mkdir -p "$B/update"
+          (cd "$B/macos" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "../update/Vigil_${V}_${A}.app.tar.gz" Vigil.app)
+          tar -tzf "$B/update/Vigil_${V}_${A}.app.tar.gz" | head -3
+          ls -la "$B/update"
       - name: Rauchtest
         run: bash packaging/macos/smoke-test.sh "target/${{ matrix.target }}/release/bundle/macos/Vigil.app"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.target }}
-          path: target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          path: |
+            target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            target/${{ matrix.target }}/release/bundle/update/*.app.tar.gz
           if-no-files-found: error
 
   release:

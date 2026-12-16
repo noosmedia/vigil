@@ -399,17 +399,70 @@ fn xml_escape(s: &str) -> String {
 /// `/Library/Application Support/Vigil/lib` kopieren, Quarantäne-Kennzeichen von macOS
 /// entfernen, Ordner und Konfiguration anlegen, LaunchDaemon schreiben und starten.
 pub fn setup(source: &Path) -> Result<Text, Text> {
-    let src_helper = source.join("vigil-helper");
+    // Laufenden Dienst anhalten (Fehler: war nicht eingerichtet)
+    let target = format!("system/{SERVICE_LABEL}");
+    check_source(source)?;
+    let _ = launchctl(&["bootout", &target]);
+    install_files(source)?;
+    prepare()?;
+    fsutil::write_atomic(Path::new(SERVICE_PLIST), plist().as_bytes(), 0o644)?;
+    let out = launchctl(&["bootstrap", "system", SERVICE_PLIST])?;
+    if !out.success() {
+        return Err(tr!("Der Vigil-Dienst konnte nicht gestartet werden: {}", "Could not start the Vigil service: {}", out.error_text()));
+    }
+    let _ = launchctl(&["enable", &target]);
+    Ok(tr!(
+        "Vigil ist eingerichtet. Beim ersten Start lädt der Dienst die Virendaten, das kann einige Minuten dauern.",
+        "Vigil is set up. On first start the service downloads the virus data, which can take a few minutes."
+    ))
+}
+
+/// Nach dem Austausch der App (Selbst-Update): Helfer und ClamAV aus der neuen App übernehmen,
+/// Ordner und Einstellungen ergänzen und den Dienst neu starten. Läuft der Aufruf im Dienst
+/// selbst (automatisches Update), beendet der Neustart auch diesen Prozess; deshalb startet
+/// `launchctl` in einer eigenen Sitzung und als letzter Schritt.
+pub fn after_update() -> Result<Text, Text> {
+    let source = vigil_core::mac::app_path().join("Contents").join("Resources");
+    check_source(&source)?;
+    install_files(&source)?;
+    prepare()?;
+    let plist_path = Path::new(SERVICE_PLIST);
+    let new_plist = plist();
+    let target = format!("system/{SERVICE_LABEL}");
+    if std::fs::read_to_string(plist_path).map(|c| c != new_plist).unwrap_or(true) {
+        fsutil::write_atomic(plist_path, new_plist.as_bytes(), 0o644)?;
+    }
+    let mut command = Command::new("/bin/launchctl");
+    command.args(["kickstart", "-k", &target]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // SAFETY: setsid ist zwischen fork und exec erlaubt (async-signal-safe)
+    unsafe {
+        command.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
+    command
+        .spawn()
+        .map_err(|e| tr!("Der Vigil-Dienst konnte nicht neu gestartet werden: {}", "Could not restart the Vigil service: {}", e))?;
+    Ok(tr!("Der Vigil-Dienst startet mit der neuen Fassung neu.", "The Vigil service restarts with the new version."))
+}
+
+/// Prüft, dass der Ressourcenordner einer App Helfer und ClamAV enthält.
+fn check_source(source: &Path) -> Result<(), Text> {
     let src_clamav = source.join("clamav");
-    for need in [src_helper.clone(), src_clamav.join("sbin").join("clamd"), src_clamav.join("bin").join("freshclam")] {
+    for need in [source.join("vigil-helper"), src_clamav.join("sbin").join("clamd"), src_clamav.join("bin").join("freshclam")] {
         if !need.is_file() {
             return Err(tr!("Im App-Paket fehlt {}. Bitte Vigil neu laden.", "{} is missing in the app bundle. Please download Vigil again.", need.display()));
         }
     }
-    // Laufenden Dienst anhalten (Fehler: war nicht eingerichtet)
-    let target = format!("system/{SERVICE_LABEL}");
-    let _ = launchctl(&["bootout", &target]);
+    Ok(())
+}
 
+/// Kopiert Helfer und ClamAV aus dem Ressourcenordner nach `lib`, entfernt das
+/// Quarantäne-Kennzeichen und merkt sich den Ort der App.
+fn install_files(source: &Path) -> Result<(), Text> {
+    let src_helper = source.join("vigil-helper");
+    let src_clamav = source.join("clamav");
     let lib = paths::lib_dir();
     fsutil::ensure_dir(&paths::data_dir(), 0o755)?;
     fsutil::ensure_dir(&lib, 0o755)?;
@@ -423,18 +476,9 @@ pub fn setup(source: &Path) -> Result<Text, Text> {
     // Aus dem Internet geladene Dateien tragen ein Quarantäne-Kennzeichen; ohne Entfernen
     // würde macOS den Start der Programme im Hintergrund verweigern.
     let _ = vigil_core::cmd::run(Path::new("/usr/bin/xattr"), &["-dr", "com.apple.quarantine", &lib.to_string_lossy()], Duration::from_secs(60));
-
-    prepare()?;
-    fsutil::write_atomic(Path::new(SERVICE_PLIST), plist().as_bytes(), 0o644)?;
-    let out = launchctl(&["bootstrap", "system", SERVICE_PLIST])?;
-    if !out.success() {
-        return Err(tr!("Der Vigil-Dienst konnte nicht gestartet werden: {}", "Could not start the Vigil service: {}", out.error_text()));
-    }
-    let _ = launchctl(&["enable", &target]);
-    Ok(tr!(
-        "Vigil ist eingerichtet. Beim ersten Start lädt der Dienst die Virendaten, das kann einige Minuten dauern.",
-        "Vigil is set up. On first start the service downloads the virus data, which can take a few minutes."
-    ))
+    // Version der eingerichteten Fassung (die App vergleicht sie mit ihrer eigenen)
+    fsutil::write_atomic(&lib.join("version"), vigil_core::VERSION.as_bytes(), 0o644)?;
+    vigil_core::mac::remember_app_path(source)
 }
 
 /// `mac-remove`: Dienst anhalten und entfernen, Programme unter `lib` löschen. Daten

@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 # Rauchtest des Mac-Pakets auf einem frischen macOS-Rechner (GitHub-Bau, sudo ohne Passwort):
-#  1. Einrichtung wie über „Jetzt einrichten“ in der App (mac-setup aus dem App-Bundle),
+#  1. App nach /Applications kopieren, Einrichtung wie über „Jetzt einrichten“ in der App
+#     (mac-setup aus dem App-Bundle),
 #  2. Vigil-Dienst läuft und nimmt Befehle über seinen Socket an (als normaler Benutzer),
 #  3. clamscan aus dem Paket startet und erkennt die EICAR-Testdatei mit einer eigenen
 #     Testsignatur (zeigt, dass Programme und Bibliotheken zusammenpassen),
 #  4. Systemcheck über den Dienst,
 #  5. sobald die Virendaten geladen sind: Prüfung der EICAR-Testdatei über den Dienst und clamd.
 #     Lädt freshclam in 15 Minuten keine Virendaten (Sperre der Server für Bau-Rechner), endet
-#     der Test mit einer Warnung statt einem Fehler.
+#     dieser Schritt mit einer Warnung statt einem Fehler,
+#  6. Selbst-Update: eine Testfassung 99.0.0 (mit einem nur hier erzeugten Testschlüssel signiert)
+#     muss mit falscher Signatur abgelehnt und mit richtiger installiert werden; danach läuft der
+#     Dienst neu und die App unter /Applications hat die neue Version.
 # Aufruf: packaging/macos/smoke-test.sh <Pfad zu Vigil.app>
 set -euo pipefail
 
 APP="${1:?Pfad zu Vigil.app fehlt}"
 APP="$(cd "$APP" && pwd)"
-RES="$APP/Contents/Resources"
+INST=/Applications/Vigil.app
+RES="$INST/Contents/Resources"
 DATA="/Library/Application Support/Vigil"
 LIB="$DATA/lib"
 SOCK=/var/run/vigil-helper.sock
@@ -38,10 +43,14 @@ PY
 }
 
 echo "== 1. Einrichtung"
+sudo rm -rf "$INST"
+sudo ditto "$APP" "$INST"
 sudo "$RES/vigil-helper" --lang de mac-setup --source "$RES"
 [ -x "$LIB/vigil-helper" ] || fehler "Helfer fehlt unter $LIB"
 [ -x "$LIB/clamav/sbin/clamd" ] || fehler "clamd fehlt unter $LIB/clamav"
 [ -f /Library/LaunchDaemons/de.vigil.service.plist ] || fehler "LaunchDaemon fehlt"
+[ "$(cat "$DATA/app-path")" = "$INST" ] || fehler "Ort der App nicht gemerkt"
+[ -f "$LIB/version" ] || fehler "Versionsdatei fehlt"
 
 echo "== 2. Dienst"
 for _ in $(seq 1 30); do [ -S "$SOCK" ] && break; sleep 1; done
@@ -74,8 +83,7 @@ for _ in $(seq 1 90); do [ -S /var/run/vigil-clamd.sock ] && break; sleep 10; do
 if [ ! -S /var/run/vigil-clamd.sock ]; then
   sudo tail -n 30 "$DATA/clamav/freshclam.log" 2>/dev/null || true
   echo "::warning::Die Virendaten wurden in 15 Minuten nicht geladen; die Prüfung über clamd wurde übersprungen."
-  exit 0
-fi
+else
 scan="$(dienst scan --kind custom --trigger manual --path "$T/eicar.com")"
 echo "$scan"
 echo "$scan" | python3 -c '
@@ -86,4 +94,44 @@ out = json.loads(line)
 print("Funde:", out.get("threats"))
 sys.exit(0 if r["code"] == 0 and out.get("threats", 0) >= 1 else 1)
 ' || fehler "Die EICAR-Testdatei wurde über den Dienst nicht gefunden"
+fi
+
+echo "== 6. Selbst-Update"
+U="$(mktemp -d)"
+ditto "$APP" "$U/Vigil.app"
+plutil -replace CFBundleShortVersionString -string 99.0.0 "$U/Vigil.app/Contents/Info.plist"
+codesign --force --deep --sign - "$U/Vigil.app"
+(cd "$U" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf update.tgz Vigil.app)
+# Testschlüssel nur für diesen Test; der Helfer nimmt ihn nur im Testbetrieb (VIGIL_DEV=1) an
+PUB="$(node -e '
+  const c = require("crypto"), fs = require("fs"), f = process.argv[1]
+  const { privateKey, publicKey } = c.generateKeyPairSync("ed25519")
+  fs.writeFileSync(f + ".sig", c.sign(null, fs.readFileSync(f), privateKey).toString("base64url"))
+  const other = c.generateKeyPairSync("ed25519").privateKey
+  fs.writeFileSync(f + ".falsch.sig", c.sign(null, fs.readFileSync(f), other).toString("base64url"))
+  process.stdout.write(publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("base64"))
+' "$U/update.tgz")"
+version() { plutil -extract CFBundleShortVersionString raw -o - "$INST/Contents/Info.plist"; }
+dienst_pid() { sudo launchctl print system/de.vigil.service | awk '/^\tpid = /{print $3; exit}'; }
+alt="$(version)"
+set +e
+sudo env VIGIL_DEV=1 VIGIL_UPDATE_PUBKEY="$PUB" "$LIB/vigil-helper" --lang de self-update --deb "$U/update.tgz" --sig "$U/update.tgz.falsch.sig"
+rc=$?
+set -e
+[ "$rc" != 0 ] || fehler "Update mit falscher Signatur wurde angenommen"
+[ "$(version)" = "$alt" ] || fehler "App wurde trotz falscher Signatur verändert"
+pid_vorher="$(dienst_pid)"
+sudo env VIGIL_DEV=1 VIGIL_UPDATE_PUBKEY="$PUB" "$LIB/vigil-helper" --lang de self-update --deb "$U/update.tgz" --sig "$U/update.tgz.sig" || fehler "Update wurde nicht installiert"
+[ "$(version)" = "99.0.0" ] || fehler "App hat nach dem Update die Version $(version)"
+codesign --verify --deep --strict "$INST" || fehler "Code-Signatur der App nach dem Update ungültig"
+for _ in $(seq 1 30); do
+  p="$(dienst_pid)"
+  [ -n "$p" ] && [ "$p" != "$pid_vorher" ] && [ -S "$SOCK" ] && break
+  sleep 1
+done
+[ "$(dienst_pid)" != "$pid_vorher" ] || fehler "Dienst wurde nach dem Update nicht neu gestartet"
+for _ in $(seq 1 30); do [ -S "$SOCK" ] && dienst cancel >/dev/null 2>&1 && break; sleep 1; done
+dienst cancel | python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if r["code"] in (0,4) else 1)' || fehler "Dienst antwortet nach dem Update nicht"
+ls -a "$(dirname "$INST")" | grep -q '^\.Vigil\.app\.' && fehler "Reste des Austauschs liegen noch neben der App"
+echo "Selbst-Update geprüft (Version $alt -> 99.0.0, Dienst neu gestartet)."
 echo "Rauchtest bestanden."

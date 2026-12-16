@@ -6,13 +6,17 @@
 //! werden Signatur, Produktname und Version aus den Dateieigenschaften; danach startet der
 //! Helfer den Installer unbeaufsichtigt (`/S /R`) und endet. Der Installer hält den Dienst an,
 //! ersetzt die Dateien und startet Vigil danach für den angemeldeten Benutzer neu.
+//!
+//! Unter macOS ist das Update das signierte App-Archiv `Vigil_X.Y.Z_<aarch64|x64>.app.tar.gz`.
+//! Geprüft werden Signatur, Inhalt (genau `Vigil.app`), Kennung und Version aus der Info.plist
+//! sowie die Code-Signatur des Bundles; danach wird die App an ihrem Ort ausgetauscht. Helfer,
+//! ClamAV und Dienst bringt danach der Helfer auf den neuen Stand (`macsvc::after_update`).
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::cmd;
 use crate::fsutil;
 use crate::i18n::Text;
 use crate::paths;
-#[cfg_attr(target_os = "macos", allow(unused_imports))]
 use crate::sign::{self, KeyKind};
 use crate::tr;
 use std::fs::{File, OpenOptions};
@@ -22,7 +26,7 @@ use std::os::unix::fs::OpenOptionsExt;
 #[cfg(windows)]
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::time::Duration;
 
 /// GitHub-Repository des Quellcodes von Vigil (für den Link „Quellcode“).
@@ -53,16 +57,21 @@ pub fn deb_asset_name(version: &str) -> String {
     format!("Vigil_{version}_x64-setup.exe")
 }
 
-/// macOS: Der Update-Server liefert keine Mac-Pakete. Der Name kommt dort nie vor, die App
-/// meldet deshalb kein Update (neue Fassungen gibt es als .dmg auf GitHub).
-#[cfg(target_os = "macos")]
+/// Dateiname des App-Archivs im Release, je Prozessor, z. B. `Vigil_0.4.10_aarch64.app.tar.gz`.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub fn deb_asset_name(version: &str) -> String {
-    format!("Vigil_{version}_macos-selbstupdate-nicht-verfuegbar")
+    format!("Vigil_{version}_aarch64.app.tar.gz")
+}
+#[cfg(all(target_os = "macos", not(target_arch = "aarch64")))]
+pub fn deb_asset_name(version: &str) -> String {
+    format!("Vigil_{version}_x64.app.tar.gz")
 }
 
 /// Endung der Update-Datei im Update-Ordner.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 const STAGED_EXT: &str = "deb";
+#[cfg(target_os = "macos")]
+const STAGED_EXT: &str = "tgz";
 #[cfg(windows)]
 const STAGED_EXT: &str = "exe";
 
@@ -286,16 +295,115 @@ fn pe_version(p: &Path) -> Option<(String, String)> {
     Some((product, version))
 }
 
-/// macOS: Selbst-Updates gibt es noch nicht (der Update-Server liefert keine Mac-Pakete).
-/// Neue Fassungen stehen auf GitHub als .dmg bereit.
+/// Kennung der App in der Info.plist (`identifier` in tauri.conf.json).
 #[cfg(target_os = "macos")]
-pub fn install_staged(staged: &Staged, _expected_version: Option<&str>) -> Result<Text, Text> {
+pub const MAC_BUNDLE_ID: &str = "de.vigil.app";
+
+/// Prüft ein übernommenes App-Archiv und tauscht die App aus. Die übernommenen Dateien werden
+/// in jedem Fall entfernt.
+#[cfg(target_os = "macos")]
+pub fn install_staged(staged: &Staged, expected_version: Option<&str>) -> Result<Text, Text> {
+    let work = paths::updates_dir().join(format!("neu-{}", std::process::id()));
+    let r = mac_install(staged, expected_version, &work);
     staged.cleanup();
-    Err(tr!(
-        "Unter macOS wird Vigil noch nicht selbst aktualisiert. Die neue Fassung bitte als .dmg von GitHub laden: https://github.com/{}/releases/latest",
-        "Vigil does not update itself on macOS yet. Please download the new version as a .dmg from GitHub: https://github.com/{}/releases/latest",
-        UPDATE_REPO
-    ))
+    let _ = std::fs::remove_dir_all(&work);
+    r
+}
+
+/// Wert aus einer Info.plist (über `plutil`).
+#[cfg(target_os = "macos")]
+fn plist_value(plist: &Path, key: &str) -> Option<String> {
+    let p = plist.to_string_lossy();
+    let out = cmd::run(Path::new("/usr/bin/plutil"), &["-extract", key, "raw", "-o", "-", &p], Duration::from_secs(30)).ok()?;
+    out.success().then(|| out.stdout.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+#[cfg(target_os = "macos")]
+fn mac_install(staged: &Staged, expected_version: Option<&str>, work: &Path) -> Result<Text, Text> {
+    let sig = read_source(&staged.sig, MAX_SIG_SIZE)?;
+    let sig = String::from_utf8_lossy(&sig);
+    let data = read_source(&staged.deb, MAX_DEB_SIZE)?;
+    sign::verify(KeyKind::Update, &data, sig.trim())
+        .map_err(|e| tr!("Das Update ist nicht von Vigil signiert: {}", "The update is not signed by Vigil: {}", e))?;
+    drop(data);
+
+    // Auspacken in einen eigenen Ordner im Update-Ordner (gehört root, 0700)
+    let _ = std::fs::remove_dir_all(work);
+    fsutil::ensure_dir(work, 0o700)?;
+    let out = cmd::run(
+        Path::new("/usr/bin/tar"),
+        &["-xzf", &staged.deb.to_string_lossy(), "--no-same-owner", "-C", &work.to_string_lossy()],
+        Duration::from_secs(300),
+    )?;
+    if !out.success() {
+        return Err(tr!("Das Update konnte nicht ausgepackt werden: {}", "Could not unpack the update: {}", out.error_text()));
+    }
+    let invalid = || tr!("Die Update-Datei ist kein gültiges App-Paket von Vigil.", "The update file is not a valid Vigil app bundle.");
+    let names: Vec<_> = std::fs::read_dir(work).map_err(|_| invalid())?.flatten().map(|e| e.file_name()).collect();
+    if names.len() != 1 || names[0] != "Vigil.app" {
+        return Err(invalid());
+    }
+    let new_app = work.join("Vigil.app");
+    if !std::fs::symlink_metadata(&new_app).map(|m| m.is_dir()).unwrap_or(false) {
+        return Err(invalid());
+    }
+    let plist = new_app.join("Contents").join("Info.plist");
+    let id = plist_value(&plist, "CFBundleIdentifier").ok_or_else(invalid)?;
+    if id != MAC_BUNDLE_ID {
+        return Err(tr!("Die Update-Datei enthält die App {} statt {}.", "The update file contains the app {} instead of {}.", id, MAC_BUNDLE_ID));
+    }
+    let version = plist_value(&plist, "CFBundleShortVersionString").ok_or_else(invalid)?;
+    if let Some(exp) = expected_version {
+        if exp != version {
+            return Err(tr!("Die Update-Datei hat die Version {}, erwartet war {}.", "The update file has version {}, expected {}.", version, exp));
+        }
+    }
+    let installed = installed_version()?;
+    if !version_greater(&version, &installed)? {
+        return Err(tr!(
+            "Die Version {} ist nicht neuer als die installierte Version {}.",
+            "Version {} is not newer than the installed version {}.",
+            version,
+            installed
+        ));
+    }
+    // Code-Signatur des Bundles (ad hoc beim Bau): erkennt beschädigte oder veränderte Dateien
+    let out = cmd::run(Path::new("/usr/bin/codesign"), &["--verify", "--deep", "--strict", &new_app.to_string_lossy()], Duration::from_secs(120))?;
+    if !out.success() {
+        return Err(tr!("Die Code-Signatur der neuen App ist ungültig: {}", "The code signature of the new app is invalid: {}", out.error_text()));
+    }
+
+    // App austauschen: alte App beiseite, neue an ihren Platz, alte löschen
+    let target = crate::mac::app_path();
+    let parent = target.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("/Applications"));
+    let old = parent.join(format!(".Vigil.app.alt-{}", std::process::id()));
+    let staging = parent.join(format!(".Vigil.app.neu-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&staging);
+    if std::fs::rename(&new_app, &staging).is_err() {
+        // anderes Laufwerk: kopieren
+        let out = cmd::run(Path::new("/usr/bin/ditto"), &[&new_app.to_string_lossy(), &staging.to_string_lossy()], Duration::from_secs(300))?;
+        if !out.success() {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(tr!("Die neue App konnte nicht kopiert werden: {}", "Could not copy the new app: {}", out.error_text()));
+        }
+    }
+    let had_old = target.exists();
+    if had_old {
+        if let Err(e) = std::fs::rename(&target, &old) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(tr!("{} konnte nicht ersetzt werden: {}", "Could not replace {}: {}", target.display(), e));
+        }
+    }
+    if let Err(e) = std::fs::rename(&staging, &target) {
+        if had_old {
+            let _ = std::fs::rename(&old, &target);
+        }
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(tr!("{} konnte nicht ersetzt werden: {}", "Could not replace {}: {}", target.display(), e));
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    let _ = cmd::run(Path::new("/usr/bin/xattr"), &["-dr", "com.apple.quarantine", &target.to_string_lossy()], Duration::from_secs(60));
+    Ok(tr!("Vigil {} ist installiert.", "Vigil {} is installed.", version))
 }
 
 #[cfg(target_os = "linux")]
