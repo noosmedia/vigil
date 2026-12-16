@@ -31,7 +31,10 @@ import json, socket, sys
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.connect(sys.argv[1])
 s.sendall((json.dumps({"lang": "de", "args": sys.argv[2:]}) + "\n").encode())
-s.shutdown(socket.SHUT_WR)
+try:
+    s.shutdown(socket.SHUT_WR)
+except OSError:
+    pass  # Dienst hat schon geantwortet und geschlossen (wie in der App: Fehler egal)
 data = b""
 while True:
     chunk = s.recv(65536)
