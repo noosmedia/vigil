@@ -55,7 +55,7 @@ Das Paket bringt ClamAV, rkhunter und Lynis mit. `--no-install-recommends` verhi
 - In Vigil auf „Jetzt einrichten“ klicken und das Administratorpasswort eingeben. Damit richtet Vigil seinen Dienst ein und bringt ClamAV mit. Beim ersten Start lädt der Dienst die Virendaten, das dauert einige Minuten.
 - Damit Vigil alle Ordner prüfen kann, unter Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff `vigil-helper` aus `/Library/Application Support/Vigil/lib` hinzufügen. Der Systemcheck zeigt an, ob das fehlt.
 
-Weitere Updates installiert Vigil unter Linux, Windows und macOS selbst.
+Vigil kann sich unter Linux, Windows und macOS selbst aktualisieren. Automatisch passiert das nur, wenn man in den Einstellungen „Updates automatisch installieren“ einschaltet.
 
 ## Kostenlos und frei
 
@@ -137,7 +137,7 @@ The package brings ClamAV, rkhunter and Lynis. `--no-install-recommends` keeps r
 - In Vigil, click "Set up now" and enter the administrator password. Vigil then sets up its service and brings ClamAV. On first start the service downloads the virus data, which takes a few minutes.
 - To let Vigil scan every folder, add `vigil-helper` from `/Library/Application Support/Vigil/lib` under System Settings → Privacy & Security → Full Disk Access. The system check shows whether this is missing.
 
-On Linux, Windows and macOS Vigil installs further updates by itself.
+Vigil can update itself on Linux, Windows and macOS. This happens automatically only if you turn on "Install updates automatically" in the settings.
 
 ### Free and open
 

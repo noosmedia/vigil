@@ -3,20 +3,20 @@
 ## 0.4.10 (2026-12-16)
 
 ### Neu
-- Vigil aktualisiert sich jetzt auch auf dem Mac selbst. Jedes Update ist mit Ed25519 signiert und wird vor der Installation geprüft; danach startet der Vigil-Dienst neu.
+- Ab 0.4.10 kann sich Vigil auch auf dem Mac selbst aktualisieren. Automatisch passiert das nur, wenn man in den Einstellungen „Updates automatisch installieren“ einschaltet. Jedes Update ist mit Ed25519 signiert und wird vor der Installation geprüft; danach startet der Vigil-Dienst neu.
 - Vigil Pro gibt es jetzt auch für macOS: macOS-Updates und Homebrew-Programme, USB-Wächter, erweiterter Echtzeitschutz, Mailschutz, Härtungs-Assistent, Systempflege, Berichte und Geräteübersicht. Treiber-Updates gibt es auf dem Mac nicht.
 
 ### Hinweis
-- Wer auf dem Mac Version 0.4.9 hat, installiert 0.4.10 einmal von Hand über die Release-Seite. Ab dann kommen Updates von selbst.
+- Wer auf dem Mac Version 0.4.9 hat, installiert 0.4.10 einmal von Hand über die Release-Seite.
 
 ---
 
 ### New
-- Vigil now updates itself on the Mac too. Every update is signed with Ed25519 and verified before installing; afterwards the Vigil service restarts.
+- From 0.4.10 on, Vigil can update itself on the Mac too. This happens automatically only if you turn on "Install updates automatically" in the settings. Every update is signed with Ed25519 and verified before installing; afterwards the Vigil service restarts.
 - Vigil Pro is now available for macOS: macOS updates and Homebrew programs, USB guard, extended real-time protection, mail protection, hardening assistant, system cleanup, reports and device overview. Driver updates are not available on the Mac.
 
 ### Note
-- If you have version 0.4.9 on the Mac, install 0.4.10 once by hand from the releases page. From then on updates arrive by themselves.
+- If you have version 0.4.9 on the Mac, install 0.4.10 once by hand from the releases page.
 
 ## 0.4.9 (2026-12-16)
 
