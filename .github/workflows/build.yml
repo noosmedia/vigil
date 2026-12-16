@@ -187,7 +187,8 @@ jobs:
             gh release create "$TAG" --title "Vigil $V" --notes-file notes.md --verify-tag
           fi
           vorhanden="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
-          for f in pakete/*; do
+          # Mac-Dateien liegen in Unterordnern (dmg/, update/), deshalb alle Dateien
+          find pakete -type f | sort | while read -r f; do
             n="$(basename "$f")"
             if grep -qxF "$n" <<< "$vorhanden"; then
               echo "Liegt schon im Release, bleibt unverändert: $n"
